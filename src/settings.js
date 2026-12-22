@@ -16,6 +16,7 @@ const DEFAULTS = {
   calm: false, // без помех и красного сигнала
   night: [0, 6], // часы ночного режима или null
   signalOnceIn: 100, // редкое событие: раз в столько треков, 0 выключает
+  onlyOne: true, // новый источник ставит прежний на паузу
   alwaysOnTop: true,
   wallpaperSource: 'auto', // auto: Wallpaper Engine, если запущен; system: всегда обои системы
   wallpaperEnginePath: null, // null: найти самим
@@ -38,6 +39,7 @@ function clean(input) {
     calm: s.calm === true,
     night: s.night === null ? null : night,
     signalOnceIn: Math.round(number(s.signalOnceIn, 0, 100000, DEFAULTS.signalOnceIn)),
+    onlyOne: s.onlyOne !== false,
     alwaysOnTop: s.alwaysOnTop !== false,
     wallpaperSource: s.wallpaperSource === 'system' ? 'system' : 'auto',
     wallpaperEnginePath: typeof s.wallpaperEnginePath === 'string' && s.wallpaperEnginePath ? s.wallpaperEnginePath : null,

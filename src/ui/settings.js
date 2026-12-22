@@ -8,6 +8,7 @@ const SYMBOLS = { Equal: '=', Minus: '-', Comma: ',', Period: '.', Slash: '/', S
 
 let view = await radio.settings();
 const mac = view.platform === 'darwin';
+if (mac) document.querySelector('label:has(#onlyOne) small').textContent = 'Включил Music, Spotify встал на паузу. И наоборот';
 const pretty = (keys) => keys.replace('Control', 'Ctrl').replace('Super', mac ? 'Cmd' : 'Win').replace('Alt', mac ? 'Option' : 'Alt').replaceAll('+', ' + ') || 'выключено';
 
 async function change(patch) {
@@ -44,6 +45,7 @@ function draw() {
   const notes = JSON.stringify(s.noteEverySeconds);
   if (![...$('notes').options].some((option) => option.value === notes)) $('notes').add(new Option(`${s.noteEverySeconds.join('–')} сек`, notes));
   $('notes').value = notes;
+  $('onlyOne').checked = s.onlyOne;
   $('calm').checked = s.calm;
   $('hiss').value = s.hiss;
   $('hiss').disabled = $('signals').disabled = s.calm;
@@ -87,7 +89,7 @@ for (const [action, name] of Object.entries(ACTIONS)) {
 }
 
 for (const id of ['model', 'wallpaperSource']) $(id).onchange = () => change({ [id]: $(id).value });
-for (const id of ['alwaysOnTop', 'calm']) $(id).onchange = () => change({ [id]: $(id).checked });
+for (const id of ['alwaysOnTop', 'calm', 'onlyOne']) $(id).onchange = () => change({ [id]: $(id).checked });
 for (const id of ['sensitivity', 'hiss']) $(id).oninput = () => change({ [id]: Number($(id).value) });
 $('notes').onchange = () => change({ noteEverySeconds: JSON.parse($('notes').value) });
 $('signals').onchange = () => change({ signalOnceIn: $('signals').checked ? 100 : 0 });

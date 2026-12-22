@@ -5,6 +5,7 @@ const path = require('node:path');
 const items = require('./items.json');
 const { createJournal } = require('./journal');
 const { createMedia } = require('./media');
+const { createOnlyOne } = require('./only-one');
 const { createProgress } = require('./progress');
 const { createSleep } = require('./sleep');
 const { MODELS, clean } = require('./settings');
@@ -72,10 +73,12 @@ function setMini(on) {
   saveWindow();
 }
 
+const onlyOne = createOnlyOne((id) => media.send('pause', id));
 const media = createMedia({
   onSessions(sessions) {
     state.sessions = sessions;
     send('sessions', sessions);
+    onlyOne(sessions, settings.onlyOne);
     updateTray();
   },
   onCover(id, image) {
@@ -168,6 +171,7 @@ function changeSettings({ login, ...patch } = {}) {
   if (old.alwaysOnTop !== settings.alwaysOnTop) win.setAlwaysOnTop(settings.alwaysOnTop);
   if (old.model !== settings.model) drawMenu();
   wallpaper.update();
+  onlyOne(state.sessions, settings.onlyOne);
   send('settings', settings);
   settingsWin?.webContents.send('settings', settings);
 }

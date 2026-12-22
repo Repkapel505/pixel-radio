@@ -396,7 +396,13 @@ radio.onHotkey((action) => {
   else if (action === 'quieter') changeVolume(-0.05);
   else if (current()) radio.command(action, current().id);
 });
-radio.onSessions((data) => { sessions = data; render(); });
+radio.onSessions((data) => {
+  // Заиграл другой источник, а выбранный сейчас замолчит: показываем того, кто звучит
+  const started = data.find((s) => s.playing && !sessions.some((old) => old.id === s.id && old.playing));
+  if (settings.onlyOne && picked && started && isSpotify(started) !== (picked === 'spotify')) picked = null;
+  sessions = data;
+  render();
+});
 radio.onWallpaper((wallpaper) => dress(wallpaper, true));
 
 for (const key of document.querySelectorAll('[data-command]')) {
