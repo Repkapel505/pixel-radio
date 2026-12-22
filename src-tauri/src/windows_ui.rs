@@ -168,7 +168,9 @@ pub fn open_settings(app: &AppHandle) -> tauri::Result<()> {
     window.on_window_event(move |event| {
         // Окно могли закрыть, пока оно ждало нажатие
         if let tauri::WindowEvent::Destroyed = event {
-            crate::hotkeys::register(&copy);
+            // В отдельном потоке, чтобы не задерживать закрытие окна
+            let app = copy.clone();
+            std::thread::spawn(move || crate::hotkeys::register(&app));
         }
     });
     Ok(())

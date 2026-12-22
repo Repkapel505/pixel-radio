@@ -308,6 +308,7 @@ pub fn run() {
             windows_ui::open_radio(&app, &place)?;
             wallpaper::start(app.clone());
             start_clock(app.clone());
+            crate::check::start(&app);
             start_frames(app, audio::start());
             Ok(())
         })

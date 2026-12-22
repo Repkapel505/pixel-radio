@@ -3,6 +3,7 @@
 
 mod app;
 mod audio;
+mod check;
 mod commands;
 mod hotkeys;
 mod journal;

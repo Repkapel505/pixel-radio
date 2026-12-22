@@ -104,7 +104,13 @@ fn listen(heard: &Heard) -> Result<(), String> {
                 analyser.push(samples, channels);
                 *out.lock().unwrap() = Some((analyser.levels(), Instant::now()));
             },
-            move |_error| failed.store(true, Ordering::Relaxed),
+            // Сюда приходят и мелочи вроде «чуть опоздал за звуком». Из-за них связь рвать нельзя, иначе радио запинается
+            move |error| {
+                use cpal::ErrorKind::{DeviceChanged, RealtimeDenied, Xrun};
+                if !matches!(error.kind(), Xrun | RealtimeDenied | DeviceChanged) {
+                    failed.store(true, Ordering::Relaxed);
+                }
+            },
             None,
         )
         .map_err(text)?;

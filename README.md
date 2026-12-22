@@ -13,10 +13,10 @@ It takes its colors from your wallpaper and controls whatever is already playing
 
 GitHub builds the installers: open the Actions tab, pick the latest successful run, and scroll down to Artifacts.
 
-**Windows 10 and 11.** Download `Pixel-Radio-Setup-….exe` and double-click it. The radio installs itself and puts a shortcut on your desktop.
+**Windows 10 and 11.** Download `Pixel Radio_…-setup.exe` (about 2 MB) and double-click it. The radio installs itself and puts a shortcut on your desktop.
 Windows will warn about an unknown publisher, because the app isn't signed (certificates cost money). Click "More info", then "Run anyway".
 
-**macOS 14.2 or newer.** Get `arm64` for Apple silicon (M1 and later) or `x64` for Intel. Open the `.dmg` and drag the radio to Applications.
+**macOS 14.2 or newer** (moving to the beat needs 14.6)**.** One `.dmg` works on both Apple silicon and Intel. Open it and drag the radio to Applications.
 macOS will block the first launch: go to System Settings, Privacy & Security, and click "Open Anyway" near the bottom.
 It will then ask about audio and about controlling Spotify or Music. Without the first, the radio can't move to the beat. Without the second, it can't see your tracks.
 
@@ -59,7 +59,7 @@ Click the sliders button on the radio, or right-click the tray icon. Changes app
 
 ## Development
 
-You need Node.js. On Windows the native helper is built with the compiler that ships with the system.
+The core is written in Rust with [Tauri](https://tauri.app), and the window is HTML with Three.js. You need Node.js, Rust and, on Windows, the Microsoft C++ Build Tools.
 
 ```
 npm install
@@ -67,8 +67,8 @@ npm start
 npm test
 ```
 
-`npm run dist:win` and `npm run dist:mac` build the installers into `dist`. The macOS one has to be built on a Mac, so GitHub Actions does it.
-All visible text lives in `src/lang`. A file-by-file overview is in the [Russian README](README.ru.md), and code comments are in Russian too.
+`npm run build` puts the installer into `src-tauri/target/release/bundle`. The macOS one has to be built on a Mac, so GitHub Actions does it.
+All visible text lives in `data/en.json` and `data/ru.json`. A file-by-file overview is in the [Russian README](README.ru.md), and code comments are in Russian too.
 
 ## License
 

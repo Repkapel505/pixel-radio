@@ -1,15 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { createRequire } from 'node:module';
 import { createText } from '../ui/text.js';
 
-const require = createRequire(import.meta.url);
-const { LANGUAGES, pickLanguage } = require('../src/lang.js');
-const items = require('../src/items.json');
-const { MODELS } = require('../src/settings.js');
-const { ru, en } = LANGUAGES;
-const read = (name) => fs.readFileSync(new URL(`../src/${name}`, import.meta.url), 'utf8');
+const read = (name) => fs.readFileSync(new URL(`../${name}`, import.meta.url), 'utf8');
+const [ru, en, items] = ['ru', 'en', 'items'].map((name) => JSON.parse(read(`data/${name}.json`)));
 
 test('в словарях одни и те же ключи и подстановки', () => {
   assert.deepEqual(Object.keys(en), Object.keys(ru));
@@ -22,21 +17,28 @@ test('в словарях одни и те же ключи и подстанов
 });
 test('всё, что просит программа, есть в словаре', () => {
   const asked = [];
-  for (const name of ['main.js', 'ui/app.js', 'ui/settings.js']) asked.push(...[...read(name).matchAll(/\bt\('([^']+)'/g)].map((m) => m[1]));
+  for (const name of ['ui/app.js', 'ui/settings.js']) asked.push(...[...read(name).matchAll(/\bt\('([^']+)'/g)].map((m) => m[1]));
+  for (const name of ['app', 'commands', 'tray', 'windows_ui']) asked.push(...[...read(`src-tauri/src/${name}.rs`).matchAll(/\btext\(&?app, "([^"]+)"/g)].map((m) => m[1]));
   for (const name of ['ui/index.html', 'ui/settings.html']) {
     const html = read(name);
     asked.push(...[...html.matchAll(/data-t(?:-title|-label)?="([^"]+)"/g)].map((m) => m[1]));
     assert.doesNotMatch(html.replace('>Русский<', ''), /[А-Яа-яЁё]/, name);
   }
-  asked.push('grow', 'shrink', ...MODELS.map((id) => `model.${id}`), ...items.flatMap(({ id }) => ['name', 'text', 'goal'].map((part) => `item.${id}.${part}`)));
+  const models = [.../MODELS: [^=]+= \[([^\]]+)/.exec(read('src-tauri/src/settings.rs'))[1].matchAll(/"(\w+)"/g)].map((m) => m[1]);
+  assert.equal(models.length, 4);
+  asked.push('grow', 'shrink', ...models.map((id) => `model.${id}`), ...items.flatMap(({ id }) => ['name', 'text', 'goal'].map((part) => `item.${id}.${part}`)));
   for (const key of asked) assert.ok(key in ru, `нет ключа ${key}`);
   assert.ok(asked.length > 90);
 });
-test('язык: выбор важнее системы, чужой язык получает английский', () => {
-  assert.equal(pickLanguage('en', ['ru-RU']), 'en');
-  assert.equal(pickLanguage('auto', ['ru-RU', 'en-US']), 'ru');
-  assert.equal(pickLanguage('auto', ['pl-PL', 'ru-RU']), 'en');
-  assert.equal(pickLanguage('auto', []), 'en');
+test('окно просит только те команды и события, которые есть в программе', () => {
+  const bridge = read('ui/bridge.js');
+  const known = /generate_handler!\[([^\]]+)/.exec(read('src-tauri/src/commands.rs'))[1].split(',').map((name) => name.trim());
+  const asked = [...bridge.matchAll(/invoke\('(\w+)'/g)].map((m) => m[1]);
+  assert.deepEqual([...new Set(asked)].sort(), [...known].sort());
+  const rust = ['app', 'hotkeys'].map((name) => read(`src-tauri/src/${name}.rs`)).join('');
+  for (const event of /EVENTS = \[([^\]]+)/.exec(bridge)[1].matchAll(/'(\w+)'/g)) assert.match(rust, new RegExp(`emit(_to)?\\((?:"main", )?"${event[1]}"`));
+  const used = ['app', 'settings'].flatMap((name) => [...read(`ui/${name}.js`).matchAll(/\bradio\.(\w+)/g)].map((m) => m[1]));
+  for (const name of used) assert.match(bridge, new RegExp(`\\b${name}:`), name);
 });
 test('подстановка значений', () => {
   const t = createText(en);

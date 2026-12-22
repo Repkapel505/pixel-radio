@@ -5,7 +5,7 @@ name: Сборка
 on:
   workflow_dispatch:
   push:
-    branches: [release-prep]
+    branches: [release-prep, tauri]
     tags: ['v*']
 
 permissions:
@@ -14,7 +14,7 @@ permissions:
 jobs:
   windows:
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     defaults:
       run:
         shell: bash
@@ -25,27 +25,20 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm test
-      - run: npm run dist:win
+      - run: node tools/ui.js && npm test
+      - run: npx tauri build
       - name: Установить молча и запустить
         run: |
-          powershell -Command "Start-Process -Wait (Get-Item dist/Pixel-Radio-Setup-*.exe).FullName -ArgumentList '/S'"
-          ls "$USERPROFILE/Desktop"
-          node tools/check-packaged.mjs "$LOCALAPPDATA/Programs/pixel-radio/Pixel Radio.exe" shots/windows.png
+          powershell -Command "Start-Process -Wait (Get-Item 'src-tauri/target/release/bundle/nsis/*-setup.exe').FullName -ArgumentList '/S'"
+          node tools/check.mjs "$LOCALAPPDATA/Pixel Radio/Pixel Radio.exe"
       - uses: actions/upload-artifact@v7
         with:
           name: Pixel-Radio-Windows
-          path: dist/*.exe
-      - if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: shot-windows
-          path: shots
-          if-no-files-found: ignore
+          path: src-tauri/target/release/bundle/nsis/*.exe
 
   mac:
     runs-on: macos-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -53,20 +46,19 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm test
-      - run: npm run dist:mac
+      # Один файл и для M1, и для Intel
+      - run: rustup target add x86_64-apple-darwin
+      - run: node tools/ui.js && npm test
+      - run: npx tauri build --target universal-apple-darwin
       - name: Проверить подпись и запустить
         run: |
-          codesign --verify --deep --strict "dist/mac-arm64/Pixel Radio.app"
-          plutil -p "dist/mac-arm64/Pixel Radio.app/Contents/Info.plist" | grep -E "UIElement|AudioCapture|AppleEvents"
-          node tools/check-packaged.mjs "dist/mac-arm64/Pixel Radio.app/Contents/MacOS/Pixel Radio" shots/mac.png
+          app="src-tauri/target/universal-apple-darwin/release/bundle/macos/Pixel Radio.app"
+          codesign --verify --deep --strict "$app"
+          plutil -p "$app/Contents/Info.plist" | grep -E "UIElement|AudioCapture|AppleEvents"
+          ls "$app/Contents/Resources" "$app/Contents/Resources/ru.lproj"
+          lipo -archs "$app/Contents/MacOS/Pixel Radio"
+          node tools/check.mjs "$app/Contents/MacOS/Pixel Radio"
       - uses: actions/upload-artifact@v7
         with:
           name: Pixel-Radio-macOS
-          path: dist/*.dmg
-      - if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: shot-mac
-          path: shots
-          if-no-files-found: ignore
+          path: src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
