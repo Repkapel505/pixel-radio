@@ -211,10 +211,11 @@ const BUILDERS = {
       leg.rotation.z = side * 0.25;
     }
     add(new THREE.CylinderGeometry(0.16, 0.24, 0.14, 8), mat.dark, 0, 1.04, 0);
-    const second = add(new THREE.CylinderGeometry(0.036, 0.042, 0.95, 5), mat.metal, -0.36, 1.45, 0);
-    second.rotation.z = 0.72;
+    // Второй рожок такой же, но без колпака: колпак в инвентаре один
+    const second = kit.antenna(0.95, 0.042, mat.metal, -0.05, 1.08, 0, 0.72);
+    second.cap.removeFromParent();
     return {
-      cones, dial, volume, tuner, screen: true, droop: 0.55, ears: second,
+      cones, dial, volume, tuner, screen: true, droop: 0.15, second, // больше нельзя: правый рожок ляжет за полароид
       ...kit.antenna(0.95, 0.042, mat.metal, 0.05, 1.08, 0, -0.72),
       ...kit.gear({ patch: [-1.22, 0.82, 0.56], windup: [-1.35, 0.1, 0.1], polaroid: [0.95, 1.2, 0.2], googly: [-0.4, 0.96, 0.5], hammer: [-1.05, 1.02, 0] }),
       stickers: kit.stickers({ size: 0.22, x: 0.57, y: -0.7, z: 0.46 }, { size: 0.5, x: 1.36, y: 0.1 }),
@@ -273,6 +274,7 @@ export function createModels(mat, parent) {
     const model = build(kit, mat);
     model.springs = model.pop ? model.cones.map((cone) => kit.spring(cone)) : [];
     model.tuner.userData.y = model.tuner.position.y;
+    model.tips = [model.tip, model.second?.tip].filter(Boolean); // на каждом кончике свой светлячок
     Object.assign(model.stickers, model.gear, { nightcap: [model.cap] });
     return [name, { group, ...model }];
   }));

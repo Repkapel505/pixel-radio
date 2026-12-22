@@ -619,7 +619,7 @@ export function createScene(canvas, getNotePause, items, onAct, isCalm) {
       // Середина зажигает шкалу, верха трясут антенну
       const shine = 0.6 + night * 0.35 + (playing ? mid * 0.6 : 0);
       mat.dial.color.setScalar(noise > 0 ? 0.35 + Math.random() * 0.6 : shine);
-      model.tip.scale.setScalar(look.worn.has('firefly') ? 1.7 + Math.sin(time * 2.4) * 0.4 : 1);
+      model.tips.forEach((tip, i) => tip.scale.setScalar(look.worn.has('firefly') ? 1.7 + Math.sin(time * 2.4 + i * 2) * 0.4 : 1));
       if (red > 0.02) mat.dial.color.lerp(RED, red);
       if (broken) mat.dial.color.setScalar(0.25);
       // Разбитый телевизор изредка пытается ожить. В спокойном режиме не мерцает
@@ -627,8 +627,9 @@ export function createScene(canvas, getNotePause, items, onAct, isCalm) {
       if (snow) drawNoise();
       else if (noisy) drawTape();
       noisy = snow;
-      model.antenna.rotation.z = model.antenna.userData.angle + Math.sin(time * 38) * high * 0.09 + Math.sign(model.antenna.userData.angle) * wreck * model.droop;
-      if (model.ears) model.ears.rotation.z = 0.72 - wreck * 0.35;
+      const shake = Math.sin(time * 38) * high * 0.09;
+      model.antenna.rotation.z = model.antenna.userData.angle + shake + Math.sign(model.antenna.userData.angle) * wreck * model.droop;
+      if (model.second) model.second.antenna.rotation.z = model.second.antenna.userData.angle - shake - wreck * 0.35;
       volumeAt += (volume - volumeAt) * Math.min(1, dt * 12);
       model.volume.rotation.y = (0.5 - volumeAt) * 4.8;
       if (noise > 0.2) needleAt += (Math.random() - needleAt) * 0.35; // стрелка ищет волну
