@@ -1,40 +1,28 @@
 // Главный процесс: окно, мост к музыке и слежка за обоями.
-const { app, BrowserWindow, Menu, Tray, clipboard, globalShortcut, ipcMain, screen, session, shell } = require('electron');
-const { spawn } = require('node:child_process');
+const { app, BrowserWindow, Menu, Tray, clipboard, dialog, globalShortcut, ipcMain, screen, session, shell } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 const items = require('./items.json');
 const { createJournal } = require('./journal');
+const { createMedia } = require('./media');
 const { createProgress } = require('./progress');
 const { createSleep } = require('./sleep');
-const { watchWallpaper } = require('./wallpaper');
+const { MODELS, clean } = require('./settings');
+const { createWallpaper } = require('./wallpaper');
 
 // Те же размеры записаны в VIEWS (ui/scene.js)
 const SIZES = { full: { width: 360, height: 544 }, mini: { width: 208, height: 268 } };
 const MARGIN = 16;
 
-const config = {
-  sensitivity: 1.5,
-  noteEverySeconds: [1.5, 5],
-  hiss: 0.02,
-  night: [0, 6],
-  signalOnceIn: 100,
-  hotkeys: {},
-  alwaysOnTop: true,
-  wallpaperEnginePath: null,
-  ...JSON.parse(fs.readFileSync(process.env.PIXEL_RADIO_CONFIG ?? path.join(__dirname, '..', 'config.json'), 'utf8')),
-};
-
-const ICON = path.join(__dirname, '..', 'assets', 'icon.ico');
+const MAC = process.platform === 'darwin';
+const asset = (name) => path.join(__dirname, '..', 'assets', name);
 
 let win;
 let tray; // держим снаружи функций, иначе сборщик мусора уберёт значок
-let media;
-let quitting = false;
 let mini = false;
 let busyKeys = [];
-const MODELS = { auto: 'Под обои', boombox: 'Бумбокс', tube: 'Ламповый приёмник', walkie: 'Рация' };
-let model = 'auto';
+let settings;
+let settingsWin;
 const state = { sessions: [], wallpaper: null, covers: {} }; // последнее известное: отдаём окну при загрузке
 
 const send = (channel, data) => {
@@ -45,7 +33,7 @@ const statePath = () => path.join(app.getPath('userData'), 'window.json');
 
 const saveWindow = () => {
   const { x, y } = win.getBounds();
-  fs.writeFileSync(statePath(), JSON.stringify({ x, y, mini, model }));
+  fs.writeFileSync(statePath(), JSON.stringify({ x, y, mini }));
 };
 
 // Вернуть радио туда, где его оставили, если этот монитор ещё подключён
@@ -53,7 +41,6 @@ function startBounds() {
   try {
     const saved = JSON.parse(fs.readFileSync(statePath(), 'utf8'));
     mini = saved.mini === true;
-    if (MODELS[saved.model]) model = saved.model;
     const { x, y } = saved;
     const { width, height } = SIZES[mini ? 'mini' : 'full'];
     const visible = screen.getAllDisplays().some(({ workArea: a }) =>
@@ -85,45 +72,25 @@ function setMini(on) {
   saveWindow();
 }
 
-// Тип картинки узнаём по первым байтам: Windows его не всегда сообщает
-const IMAGE_TYPES = { iVBOR: 'png', '/9j/': 'jpeg', UklGR: 'webp', R0lGO: 'gif', Qk: 'bmp' };
-function setCover({ id, image }) {
-  const start = Object.keys(IMAGE_TYPES).find((bytes) => image.startsWith(bytes));
-  state.covers[id] = start ? `data:image/${IMAGE_TYPES[start]};base64,${image}` : null;
-  send('cover', { id, image: state.covers[id] });
-}
-
-function startMedia() {
-  media = spawn('powershell.exe',
-    ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'media.ps1')],
-    { windowsHide: true });
-  media.stdin.on('error', () => {});
-  media.stdout.setEncoding('utf8');
-  let buffer = '';
-  media.stdout.on('data', (chunk) => {
-    const lines = (buffer + chunk).split('\n');
-    buffer = lines.pop();
-    for (const line of lines) {
-      if (!line.trim()) continue;
-      const message = JSON.parse(line);
-      if (message.cover) {
-        setCover(message.cover);
-        continue;
-      }
-      state.sessions = message;
-      send('sessions', state.sessions);
-      updateTray();
-    }
-  });
-  media.stderr.on('data', (text) => console.warn('media.ps1:', String(text)));
-  media.on('exit', () => {
-    if (quitting) return;
-    state.sessions = [];
-    send('sessions', state.sessions);
+const media = createMedia({
+  onSessions(sessions) {
+    state.sessions = sessions;
+    send('sessions', sessions);
     updateTray();
-    setTimeout(startMedia, 3000);
-  });
-}
+  },
+  onCover(id, image) {
+    state.covers[id] = image;
+    send('cover', { id, image });
+  },
+  onEngine: (runs) => wallpaper.engine(runs),
+});
+
+const wallpaper = createWallpaper(() => settings, (next) => {
+  state.wallpaper = next;
+  send('wallpaper', next);
+  settingsWin?.webContents.send('wallpaper', next);
+  if (next) reward(progress.seeWallpaper(next.key));
+});
 
 // ---------- Инвентарь ----------
 const TICK_MS = 5000;
@@ -152,7 +119,7 @@ function saveProgress() {
 }
 
 function loadProgress() {
-  progress = createProgress(items, loadData('progress.json'), config.night);
+  progress = createProgress(items, loadData('progress.json'), () => settings.night);
   journal = createJournal(loadData('journal.json'));
 }
 
@@ -180,12 +147,62 @@ function startCounting() {
   }, TICK_MS);
 }
 
+// ---------- Настройки ----------
+const viewSettings = () => ({
+  settings,
+  models: MODELS,
+  busyKeys,
+  platform: process.platform,
+  engineFolder: wallpaper.folder(),
+  wallpaper: state.wallpaper,
+  packaged: app.isPackaged,
+  login: app.isPackaged && app.getLoginItemSettings().openAtLogin,
+});
+
+function changeSettings({ login, ...patch } = {}) {
+  if (typeof login === 'boolean' && app.isPackaged) app.setLoginItemSettings({ openAtLogin: login });
+  const old = settings;
+  settings = clean({ ...settings, ...patch });
+  saveData('settings.json', settings);
+  if (JSON.stringify(old.hotkeys) !== JSON.stringify(settings.hotkeys)) busyKeys = registerHotkeys();
+  if (old.alwaysOnTop !== settings.alwaysOnTop) win.setAlwaysOnTop(settings.alwaysOnTop);
+  if (old.model !== settings.model) drawMenu();
+  wallpaper.update();
+  send('settings', settings);
+  settingsWin?.webContents.send('settings', settings);
+}
+
+function openSettings() {
+  if (settingsWin) {
+    settingsWin.show();
+    return;
+  }
+  settingsWin = new BrowserWindow({
+    width: 440,
+    height: 720,
+    minWidth: 380,
+    minHeight: 320,
+    title: 'Настройки радио',
+    icon: asset('icon.ico'),
+    backgroundColor: '#18201f',
+    autoHideMenuBar: true,
+    alwaysOnTop: settings.alwaysOnTop, // иначе спрячется под радио
+    webPreferences: { preload: path.join(__dirname, 'preload.js') },
+  });
+  settingsWin.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  settingsWin.on('closed', () => {
+    settingsWin = null;
+    busyKeys = registerHotkeys(); // окно могли закрыть, пока оно ждало нажатие
+  });
+  settingsWin.loadFile(path.join(__dirname, 'ui', 'settings.html'));
+}
+
 // ---------- Таймер сна ----------
-const setVolume = (level, id) => media.stdin.write(`volume:${Number(level).toFixed(2)} ${id}\n`);
+const setVolume = (level, id) => media.send(`volume:${Number(level).toFixed(2)}`, id);
 const sleep = createSleep({
   playing: () => state.sessions.find((s) => s.playing) ?? null,
   volume: setVolume,
-  pause: (id) => media.stdin.write(`pause ${id}\n`),
+  pause: (id) => media.send('pause', id),
 });
 let sleepShown = 0;
 
@@ -203,8 +220,9 @@ function startSleepClock() {
 // ---------- Горячие клавиши ----------
 // Возвращает сочетания, которые уже заняла другая программа
 function registerHotkeys() {
+  globalShortcut.unregisterAll();
   const busy = [];
-  for (const [action, keys] of Object.entries(config.hotkeys ?? {})) {
+  for (const [action, keys] of Object.entries(settings.hotkeys)) {
     if (!keys) continue;
     let last = 0;
     const run = () => {
@@ -216,7 +234,7 @@ function registerHotkeys() {
       else send('hotkey', action);
     };
     let ok = false;
-    try { ok = globalShortcut.register(keys, run); } catch { /* опечатка в config.json */ }
+    try { ok = globalShortcut.register(keys, run); } catch { /* такое сочетание система не понимает */ }
     if (!ok) busy.push(keys);
   }
   if (busy.length) console.warn('Клавиши не подключились:', busy.join(', '));
@@ -232,9 +250,14 @@ function showRadio() {
 }
 
 function createTray() {
-  tray = new Tray(ICON);
+  tray = new Tray(asset(MAC ? 'tray.png' : 'icon.ico'));
   tray.on('click', toggleRadio);
-  tray.setContextMenu(Menu.buildFromTemplate([
+  drawMenu();
+  updateTray();
+}
+
+function drawMenu() {
+  tray?.setContextMenu(Menu.buildFromTemplate([
     { label: 'Показать радио', click: showRadio },
     { label: 'Спрятать', click: () => win.hide() },
     {
@@ -242,14 +265,14 @@ function createTray() {
       submenu: Object.entries(MODELS).map(([id, label]) => ({
         label,
         type: 'radio',
-        checked: id === model,
-        click: () => { model = id; saveWindow(); send('model', id); },
+        checked: id === settings.model,
+        click: () => changeSettings({ model: id }),
       })),
     },
+    { label: 'Настройки', click: openSettings },
     { type: 'separator' },
     { label: 'Закрыть совсем', click: () => app.quit() },
   ]));
-  updateTray();
 }
 
 // Подсказка при наведении: что сейчас играет
@@ -268,11 +291,13 @@ function createWindow() {
     maximizable: false,
     fullscreenable: false,
     skipTaskbar: true,
-    alwaysOnTop: config.alwaysOnTop,
+    hasShadow: false,
+    alwaysOnTop: settings.alwaysOnTop,
     title: 'Pixel Radio',
-    icon: ICON,
+    icon: asset('icon.ico'),
     webPreferences: { preload: path.join(__dirname, 'preload.js') },
   });
+  win.on('closed', () => settingsWin?.close()); // радио закрыли: настройкам жить незачем
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.on('moved', saveWindow);
   win.loadFile(path.join(__dirname, 'ui', 'index.html'));
@@ -280,17 +305,12 @@ function createWindow() {
 
 ipcMain.handle('init', () => ({
   ...state,
-  noteEverySeconds: config.noteEverySeconds,
-  sensitivity: Math.min(4, Math.max(0.3, Number(config.sensitivity) || 1.5)),
-  hiss: Math.min(0.2, Math.max(0, Number(config.hiss) || 0)),
-  night: config.night,
+  settings,
+  platform: process.platform,
   items,
   progress: progress.view(),
   busyKeys,
-  signalOnceIn: Math.max(0, Number(config.signalOnceIn) || 0),
   sleep: sleep.minutesLeft(),
-  model,
-  pinned: win.isAlwaysOnTop(),
   mini,
 }));
 ipcMain.on('sleep', (_event, minutes) => {
@@ -312,7 +332,7 @@ ipcMain.on('wear', (_event, id) => {
 ipcMain.handle('set-mini', (_event, on) => setMini(on === true));
 ipcMain.on('command', (_event, command, id) => {
   const known = state.sessions.some((s) => s.id === id);
-  if (known && ['toggle', 'next', 'prev'].includes(command)) media.stdin.write(`${command} ${id}\n`);
+  if (known && ['toggle', 'next', 'prev'].includes(command)) media.send(command, id);
 });
 ipcMain.on('volume', (_event, level, id) => {
   const known = state.sessions.some((s) => s.id === id);
@@ -321,14 +341,37 @@ ipcMain.on('volume', (_event, level, id) => {
   setVolume(level, id);
 });
 ipcMain.on('open', (_event, source) => {
-  const links = { spotify: 'spotify:', browser: 'https://soundcloud.com/discover' };
+  const links = { spotify: 'spotify:', browser: MAC ? 'music://' : 'https://soundcloud.com/discover' };
   if (links[source]) shell.openExternal(links[source]);
 });
 // Над пустотой клики проваливаются в окно под радио
 ipcMain.on('click-through', (_event, on) => win.setIgnoreMouseEvents(on === true, { forward: true }));
 ipcMain.handle('toggle-pin', () => {
-  win.setAlwaysOnTop(!win.isAlwaysOnTop());
-  return win.isAlwaysOnTop();
+  changeSettings({ alwaysOnTop: !settings.alwaysOnTop });
+  return settings.alwaysOnTop;
+});
+ipcMain.on('open-settings', openSettings);
+ipcMain.handle('settings', viewSettings);
+ipcMain.handle('change-settings', (_event, patch) => {
+  changeSettings(patch);
+  return viewSettings();
+});
+ipcMain.handle('pause-hotkeys', (_event, paused) => {
+  if (paused) globalShortcut.unregisterAll();
+  else busyKeys = registerHotkeys();
+  return viewSettings();
+});
+ipcMain.handle('pick-folder', async () => {
+  const { filePaths: [folder] } = await dialog.showOpenDialog(settingsWin, {
+    title: 'Папка wallpaper_engine',
+    defaultPath: wallpaper.folder() ?? undefined,
+    properties: ['openDirectory'],
+  });
+  if (folder) {
+    if (fs.existsSync(path.join(folder, 'config.json'))) changeSettings({ wallpaperEnginePath: folder });
+    else dialog.showMessageBox(settingsWin, { message: 'Это не папка Wallpaper Engine', detail: 'Внутри должен лежать файл config.json. Обычно папка называется wallpaper_engine.' });
+  }
+  return viewSettings();
 });
 ipcMain.on('hide', () => win.hide());
 ipcMain.on('quit', () => app.quit());
@@ -337,25 +380,23 @@ if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.on('second-instance', showRadio); // повторный клик по ярлыку достаёт спрятанное радио
-  app.on('before-quit', () => { quitting = true; saveProgress(); sleep.stop(); media?.stdin.end(); });
+  app.on('before-quit', () => { saveProgress(); sleep.stop(); media.stop(); });
   app.on('will-quit', () => globalShortcut.unregisterAll());
   app.on('window-all-closed', () => app.quit());
+  if (MAC) app.dock?.hide(); // живём у часов, а не в доке
   app.whenReady().then(() => {
     // Отдаём окну звук колонок. Вместо экрана подсовываем картинку самого радио: экран нам не нужен
     session.defaultSession.setDisplayMediaRequestHandler((request, callback) => {
       callback(request.frame ? { video: request.frame, audio: 'loopback' } : null);
     });
+    settings = clean(loadData('settings.json'));
     loadProgress();
     busyKeys = registerHotkeys();
     createWindow();
     createTray();
     startCounting();
     startSleepClock();
-    startMedia();
-    watchWallpaper(process.env.PIXEL_RADIO_WE ?? config.wallpaperEnginePath, (wallpaper) => {
-      state.wallpaper = wallpaper;
-      send('wallpaper', wallpaper);
-      if (wallpaper) reward(progress.seeWallpaper(wallpaper.title));
-    });
+    media.start();
+    wallpaper.start();
   });
 }

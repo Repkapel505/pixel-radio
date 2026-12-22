@@ -62,7 +62,7 @@ function seeded(seed) {
   return () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
 }
 
-export function createScene(canvas, noteEverySeconds, items) {
+export function createScene(canvas, getNotePause, items) {
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: false });
   renderer.setPixelRatio(1);
 
@@ -322,7 +322,7 @@ export function createScene(canvas, noteEverySeconds, items) {
   const flag = box(0.26, 0.09, 0.06);
   const beam = box(0.58, 0.11, 0.06);
   const notes = [];
-  let sinceNote = noteEverySeconds[0];
+  let sinceNote = 0;
 
   function spawnNote() {
     const note = new THREE.Group();
@@ -345,7 +345,7 @@ export function createScene(canvas, noteEverySeconds, items) {
   function moveNotes(dt, playing, hit, night) {
     const pace = 1 - night * 0.45; // ночью ноты плывут медленнее
     // Нота готова через min секунд и ждёт удара баса. Нет ударов (эмбиент): вылетит сама к max
-    const [min, max] = noteEverySeconds;
+    const [min, max] = getNotePause();
     if (playing) sinceNote += dt;
     if (playing && ((hit && sinceNote >= min) || sinceNote >= max)) {
       spawnNote();

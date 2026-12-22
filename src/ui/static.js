@@ -3,8 +3,10 @@ const LENGTH = 1.2; // секунды
 const SIGNAL = 9; // сколько держится чужая волна
 const VOWELS = [[700, 1150], [400, 2000], [300, 800], [500, 900], [320, 2300]]; // резонансы гласных: а, э, у, о, и
 
-export function createStatic(loudness) {
+// getLoudness(): настройку могут поменять на ходу
+export function createStatic(getLoudness) {
   let until = 0;
+  let loudness = 0;
   let context;
   let strange = false;
 
@@ -53,6 +55,7 @@ export function createStatic(loudness) {
   return {
     // Чужая волна. Возвращает, сколько миллисекунд она продлится
     signal() {
+      loudness = getLoudness();
       strange = true;
       until = performance.now() + SIGNAL * 1000;
       if (loudness > 0) { hiss(); voice(); }
@@ -62,6 +65,7 @@ export function createStatic(loudness) {
     // Пока true, вместо букв каша
     garbled: () => until - performance.now() > (strange ? (SIGNAL - LENGTH) * 1000 : 0),
     start() {
+      loudness = getLoudness();
       strange = false;
       until = performance.now() + LENGTH * 1000;
       if (loudness > 0) hiss();

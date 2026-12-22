@@ -1,2 +1,4 @@
 node_modules/
 shots/
+dist/
+native/win/media-helper.exe

@@ -42,7 +42,7 @@ body { font: 20px/23px 'Tiny5', 'Segoe UI', sans-serif; color: var(--ink); }
 
 .bar { display: flex; align-items: center; padding-left: 8px; -webkit-app-region: drag; cursor: move; }
 .bar h1 { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: inherit; color: var(--dim); }
-.bar button { width: 26px; height: 30px; -webkit-app-region: no-drag; }
+.bar button { position: relative; z-index: 1; width: 26px; height: 30px; -webkit-app-region: no-drag; } /* выше сцены: антенна не закрывает кнопки */
 
 button { font: inherit; color: var(--dim); background: none; border: 0; padding: 0; cursor: pointer; }
 button:hover { color: var(--ink); }
@@ -66,8 +66,10 @@ svg { width: 18px; height: 18px; fill: currentColor; shape-rendering: crispEdges
 #snow { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; image-rendering: pixelated; }
 
 /* Ночью всё, кроме радио, уходит в тень */
-.panel { transition: filter 2s; }
-.night .panel { filter: brightness(.78); }
+/* Затемняем детали по одной: фильтр на всей панели утащил бы кнопки под антенну */
+.panel, .panel > *, .bar > * { transition: filter 2s, background-color 2s; }
+.night .panel { background: color-mix(in srgb, var(--panel) 78%, #000); }
+.night .panel > :not(.bar), .night .bar > * { filter: brightness(.78); }
 .night #backdrop { opacity: .5; }
 
 .text { margin-top: 6px; padding: 6px 8px; overflow: hidden; overflow-wrap: anywhere; white-space: pre-line; }
@@ -144,6 +146,6 @@ svg { width: 18px; height: 18px; fill: currentColor; shape-rendering: crispEdges
 .mini .panel { inset: 56px 4px 4px; grid-template: 26px 132px 1fr / 48px 1fr; }
 .mini .bar, .mini .stage { grid-column: 1 / -1; }
 .mini .bar button { width: 24px; height: 26px; }
-.mini #bagButton, .mini #journalButton, .mini #sleep, .mini .bag, .mini .text, .mini #mute, .mini #percent, .mini .slot, .mini .gap, .mini [data-command='prev'], .mini [data-command='next'] { display: none; }
+.mini #gear, .mini #bagButton, .mini #journalButton, .mini #sleep, .mini .bag, .mini .text, .mini #mute, .mini #percent, .mini .slot, .mini .gap, .mini [data-command='prev'], .mini [data-command='next'] { display: none; }
 .mini .controls { grid-area: 3 / 1; }
 .mini .loud { --cell: 7px; grid-area: 3 / 2; padding: 0; }

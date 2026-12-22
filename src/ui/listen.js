@@ -20,6 +20,8 @@ export function createListener() {
       for (const track of stream.getVideoTracks()) track.stop();
       const [track] = stream.getAudioTracks();
       if (!track) throw new Error('нет звуковой дорожки');
+      // macOS без разрешения отдаёт уже законченную дорожку и молчит об этом
+      if (track.readyState === 'ended') throw new Error('система не дала доступ к звуку');
 
       context = new AudioContext();
       const source = context.createMediaStreamSource(new MediaStream([track]));

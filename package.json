@@ -1,20 +1,85 @@
 {
   "name": "pixel-radio",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Радио-предмет в стиле PS1 для рабочего стола: красится под обои Wallpaper Engine",
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
+    "prestart": "node tools/helper.js --new",
     "test": "node --test",
+    "helper": "node tools/helper.js",
     "icon": "node tools/icon.js",
-    "shortcut": "electron tools/shortcut.js"
+    "shortcut": "electron tools/shortcut.js",
+    "gif": "electron tools/gif.js",
+    "dist:win": "node tools/helper.js && electron-builder --win --publish never",
+    "dist:mac": "electron-builder --mac --publish never"
   },
   "dependencies": {
     "@fontsource/tiny5": "^5.3.2",
     "three": "^0.188.0"
   },
   "devDependencies": {
-    "electron": "^45.8.2"
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "gifenc": "^1.0.3"
+  },
+  "author": "repkapel505",
+  "build": {
+    "appId": "dev.repkapel.pixelradio",
+    "productName": "Pixel Radio",
+    "electronLanguages": [
+      "ru",
+      "en-US"
+    ],
+    "files": [
+      "src/**/*",
+      "assets/**/*",
+      "!assets/*.gif",
+      "!**/node_modules/**/*",
+      "node_modules/three/package.json",
+      "node_modules/three/LICENSE",
+      "node_modules/three/build/three.{module,core}.js",
+      "node_modules/@fontsource/tiny5/package.json",
+      "node_modules/@fontsource/tiny5/LICENSE",
+      "node_modules/@fontsource/tiny5/files/tiny5-{cyrillic,latin,latin-ext}-400-normal.woff2"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "assets/icon.ico",
+      "extraResources": [
+        {
+          "from": "native/win/media-helper.exe",
+          "to": "media-helper.exe"
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "artifactName": "Pixel-Radio-Setup-${version}.${ext}"
+    },
+    "mac": {
+      "icon": "assets/icon.png",
+      "category": "public.app-category.music",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "identity": "-",
+      "hardenedRuntime": false,
+      "artifactName": "Pixel-Radio-${version}-${arch}.${ext}",
+      "extendInfo": {
+        "LSUIElement": true,
+        "NSAudioCaptureUsageDescription": "Радио слушает звук компьютера, чтобы качаться в такт. Ничего не записывается и не отправляется.",
+        "NSAppleEventsUsageDescription": "Радио узнаёт, что играет в Spotify и Music, и переключает треки."
+      }
+    }
   }
 }

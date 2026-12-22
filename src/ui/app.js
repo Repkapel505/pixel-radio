@@ -12,8 +12,11 @@ const isSpotify = (s) => /spotify/i.test(s.id);
 
 const start = await radio.init();
 await document.fonts.load("20px 'Tiny5'", 'aя');
-const scene = createScene($('scene'), start.noteEverySeconds, start.items);
-const air = createStatic(start.hiss);
+let { settings } = start;
+const mac = start.platform === 'darwin';
+const scene = createScene($('scene'), () => settings.noteEverySeconds, start.items);
+const air = createStatic(() => settings.hiss);
+if (mac) $('browser').textContent = 'Music';
 
 let sessions = [];
 let picked = null; // 'spotify' | 'browser' | null = радио решает само
@@ -78,8 +81,8 @@ function watchTrack(session) {
   const first = lastTrack === null;
   lastTrack = track;
   showCover();
-  if (first || document.hidden) return;
-  if (start.signalOnceIn > 0 && Math.random() * start.signalOnceIn < 1) catchSignal();
+  if (first || document.hidden || settings.calm) return;
+  if (settings.signalOnceIn > 0 && Math.random() * settings.signalOnceIn < 1) catchSignal();
   else if (!air.strange()) air.start();
 }
 
@@ -117,6 +120,7 @@ async function showCover() {
 function describe(session) {
   if (!session) {
     return picked === 'spotify' ? 'Spotify молчит. Включи там любой трек, радио его поймает.'
+      : picked === 'browser' && mac ? 'Music молчит. Включи там любой трек, радио его поймает.'
       : picked === 'browser' ? 'В браузере тихо. Включи трек на SoundCloud, радио его поймает.'
         : 'Старое радио. Батарейки живы, но в эфире тишина.';
   }
@@ -130,7 +134,7 @@ function render() {
   say(notice ?? describe(session));
   // В мини-режиме текста нет, поэтому название трека живёт в заголовке
   const mini = document.body.classList.contains('mini');
-  $('heading').textContent = mini ? session?.title || 'Радио' : sleepLeft ? `Сон: ${sleepLeft} мин` : 'Осмотр: радио';
+  $('heading').textContent = mini ? session?.title || 'Радио' : sleepLeft ? `Сон: ${sleepLeft} мин` : 'Радио';
   document.body.classList.toggle('playing', Boolean(session?.playing));
   for (const key of document.querySelectorAll('[data-command]')) key.disabled = !session;
   const source = session ? (isSpotify(session) ? 'spotify' : 'browser') : picked;
@@ -319,12 +323,18 @@ function showSleep(minutes) {
   render();
 }
 radio.onSleep(showSleep);
-radio.onModel((model) => scene.change({ model }));
+radio.onSettings((next) => {
+  if (next.sensitivity !== settings.sensitivity) beat = createBeat(next.sensitivity);
+  if (next.model !== settings.model) scene.change({ model: next.model });
+  settings = next;
+  $('pin').setAttribute('aria-pressed', String(next.alwaysOnTop));
+});
+$('gear').onclick = () => radio.openSettings();
 
 // ---------- Ночь и помехи на фоне ----------
 function isNight() {
-  if (!Array.isArray(start.night)) return false;
-  const [from, to] = start.night;
+  if (!settings.night) return false;
+  const [from, to] = settings.night;
   const hour = new Date().getHours();
   return from <= to ? hour >= from && hour < to : hour >= from || hour < to;
 }
@@ -357,14 +367,14 @@ $('size').onclick = async () => {
 
 // ---------- Запуск ----------
 sessions = start.sessions;
-$('pin').setAttribute('aria-pressed', String(start.pinned));
-scene.change({ worn: new Set(bag.worn), model: start.model });
+$('pin').setAttribute('aria-pressed', String(settings.alwaysOnTop));
+scene.change({ worn: new Set(bag.worn), model: settings.model });
 await dress(start.wallpaper, false);
 drawBag();
 showSleep(start.sleep);
 showSize(start.mini);
 const listen = createListener();
-const beat = createBeat(start.sensitivity);
+let beat = createBeat(settings.sensitivity);
 scene.run((dt) => {
   const session = current();
   const playing = Boolean(session?.playing);
@@ -378,7 +388,7 @@ scene.run((dt) => {
   return { noise, dark, signal: air.strange(), playing, progress: progress(session), volume: volumeOf(session) ?? 0, ...moves };
 });
 
-if (start.busyKeys.length) notify(`Клавиши занял кто-то другой: ${start.busyKeys.join(', ')}`);
+if (start.busyKeys.length) notify('Часть горячих клавиш занята. Поменять их можно в настройках.');
 
 radio.onCover(({ id, image }) => { covers[id] = image; showCover(); });
 radio.onHotkey((action) => {
@@ -423,7 +433,14 @@ stage.onpointermove = (event) => {
   grabbedAt = { x: event.clientX, y: event.clientY };
 };
 stage.onlostpointercapture = () => { grabbedAt = null; if (!onKnob) scene.grab.end(); };
-$('panel').addEventListener('wheel', (event) => changeVolume(event.deltaY < 0 ? 0.05 : -0.05), { passive: true });
+// Тачпад шлёт много мелких событий, поэтому копим их до одного щелчка колёсика
+let rolled = 0;
+$('panel').addEventListener('wheel', (event) => {
+  rolled += event.deltaY;
+  const steps = Math.trunc(rolled / 100);
+  rolled -= steps * 100;
+  if (steps) changeVolume(-0.05 * steps);
+}, { passive: true });
 $('rows').addEventListener('wheel', (event) => event.stopPropagation(), { passive: true }); // список листается, а не меняет громкость
 
 // Шкала: клик или протяжка, деления по 5%

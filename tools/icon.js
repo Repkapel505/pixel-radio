@@ -1,4 +1,4 @@
-// Рисует assets/icon.ico из пиксельной карты: npm run icon
+// Рисует иконки в assets из пиксельной карты: npm run icon
 const fs = require('node:fs');
 const path = require('node:path');
 const zlib = require('node:zlib');
@@ -71,4 +71,9 @@ SIZES.forEach((size, i) => {
   head.writeUInt32LE(offset, at + 12);
   offset += images[i].length;
 });
-fs.writeFileSync(path.join(__dirname, '..', 'assets', 'icon.ico'), Buffer.concat([head, ...images]));
+const save = (name, data) => fs.writeFileSync(path.join(__dirname, '..', 'assets', name), data);
+save('icon.ico', Buffer.concat([head, ...images]));
+// Для мака: иконка программы и значок у часов в двух размерах
+save('icon.png', png(1024));
+save('tray.png', png(16));
+save('tray@2x.png', png(32));

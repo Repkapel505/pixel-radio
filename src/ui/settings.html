@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'">
+  <title>Настройки радио</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="settings.css">
+</head>
+<body>
+  <form id="form">
+    <section>
+      <h2>Вид</h2>
+      <label>Модель <select id="model"></select></label>
+      <label>Цвета берём <select id="wallpaperSource">
+        <option value="auto">из Wallpaper Engine</option>
+        <option value="system">с обычных обоев</option>
+      </select></label>
+      <div class="line" id="engine"><span id="folder"></span><button type="button" class="slot" id="pick">Папка</button></div>
+      <label><span>Поверх всех окон</span><input type="checkbox" id="alwaysOnTop"></label>
+      <label id="loginLine"><span>Запускать вместе с системой</span><input type="checkbox" id="login"></label>
+    </section>
+    <section>
+      <h2>Музыка</h2>
+      <label>Отклик на звук <output></output><input type="range" id="sensitivity" min="0.3" max="4" step="0.1"></label>
+      <label>Ноты <select id="notes">
+        <option value="[5,12]">редко</option>
+        <option value="[1.5,5]">обычно</option>
+        <option value="[0.6,2.5]">часто</option>
+      </select></label>
+    </section>
+    <section>
+      <h2>Эфир</h2>
+      <label><span>Спокойный режим<small>Без мерцания: ни помех, ни красного света</small></span><input type="checkbox" id="calm"></label>
+      <label>Шипение <output></output><input type="range" id="hiss" min="0" max="0.1" step="0.005"></label>
+      <label><span>Странные сигналы</span><input type="checkbox" id="signals"></label>
+      <label><span>Ночной режим</span><input type="checkbox" id="nightOn"></label>
+      <div class="line" id="nightLine">с <input type="number" id="nightFrom" min="0" max="23" aria-label="Ночь начинается, час"> до <input type="number" id="nightTo" min="0" max="23" aria-label="Ночь кончается, час"> часов</div>
+    </section>
+    <section>
+      <h2>Горячие клавиши</h2>
+      <p>Щёлкни по полю и нажми сочетание. Backspace отключает.</p>
+      <div id="hotkeys"></div>
+    </section>
+  </form>
+  <script type="module" src="settings.js"></script>
+</body>
+</html>

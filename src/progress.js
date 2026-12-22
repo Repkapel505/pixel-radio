@@ -6,7 +6,7 @@ const EMPTY = { tracks: 0, seconds: 0, nightSeconds: 0, wallpapers: [], streak: 
 
 const dayOf = (date) => `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`;
 
-// night: [с какого часа, до какого]; умеет и через полночь, например [22, 6]
+// night(): [с какого часа, до какого]; умеет и через полночь, например [22, 6]
 function isNight(night, date) {
   if (!Array.isArray(night)) return false;
   const [from, to] = night;
@@ -35,7 +35,7 @@ function createProgress(items, saved, night) {
     listen(trackKey, elapsed, now = new Date()) {
       const step = Math.min(MAX_STEP, Math.max(0, elapsed));
       data.seconds += step;
-      if (isNight(night, now)) data.nightSeconds += step;
+      if (isNight(night(), now)) data.nightSeconds += step;
 
       if (trackKey !== track) { track = trackKey; heard = 0; }
       const before = heard;
