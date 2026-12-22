@@ -2,7 +2,7 @@
   "name": "pixel-radio",
   "version": "0.2.0",
   "private": true,
-  "description": "Радио-предмет в стиле PS1 для рабочего стола: красится под обои Wallpaper Engine",
+  "description": "A PS1-style radio for your desktop that matches your wallpaper",
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
@@ -29,8 +29,9 @@
     "appId": "dev.repkapel.pixelradio",
     "productName": "Pixel Radio",
     "electronLanguages": [
-      "ru",
-      "en-US"
+      "en",
+      "en-US",
+      "ru"
     ],
     "files": [
       "src/**/*",
@@ -42,7 +43,8 @@
       "node_modules/three/build/three.{module,core}.js",
       "node_modules/@fontsource/tiny5/package.json",
       "node_modules/@fontsource/tiny5/LICENSE",
-      "node_modules/@fontsource/tiny5/files/tiny5-{cyrillic,latin,latin-ext}-400-normal.woff2"
+      "node_modules/@fontsource/tiny5/files/tiny5-{cyrillic,latin,latin-ext}-400-normal.woff2",
+      "LICENSE"
     ],
     "win": {
       "target": "nsis",
@@ -77,9 +79,16 @@
       "artifactName": "Pixel-Radio-${version}-${arch}.${ext}",
       "extendInfo": {
         "LSUIElement": true,
-        "NSAudioCaptureUsageDescription": "Радио слушает звук компьютера, чтобы качаться в такт. Ничего не записывается и не отправляется.",
-        "NSAppleEventsUsageDescription": "Радио узнаёт, что играет в Spotify и Music, и переключает треки."
-      }
+        "NSAudioCaptureUsageDescription": "The radio listens to your computer's sound to move to the beat. Nothing is recorded or sent anywhere.",
+        "NSAppleEventsUsageDescription": "The radio sees what is playing in Spotify and Music and switches tracks."
+      },
+      "extraResources": [
+        {
+          "from": "native/mac/ru.lproj",
+          "to": "ru.lproj"
+        }
+      ]
     }
-  }
+  },
+  "license": "MIT"
 }

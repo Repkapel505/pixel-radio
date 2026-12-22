@@ -1,9 +1,9 @@
-// Снимки радио и окна настроек для проверки: npx electron tools/shot.js <папка> <секунды через запятую>
-const { app } = require('electron');
+// Снимки радио и окна настроек для проверки: npx electron tools/shot.js <папка> <секунды через запятую> <язык> <mac>
+const { app, ipcMain } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const [dir = 'shots', times = '4'] = process.argv.slice(2);
+const [dir = 'shots', times = '4', language = 'auto', look] = process.argv.slice(2);
 fs.mkdirSync(dir, { recursive: true });
 const pause = (ms) => new Promise((done) => setTimeout(done, ms));
 
@@ -24,12 +24,14 @@ async function capture(win, name) {
 
 // Отдельный профиль: не мешает уже запущенному радио
 app.setPath('userData', path.join(app.getPath('temp'), `pixel-radio-shot-${process.pid}`));
+fs.mkdirSync(app.getPath('userData'), { recursive: true });
+fs.writeFileSync(path.join(app.getPath('userData'), 'settings.json'), JSON.stringify({ language }));
 let radio;
 app.on('browser-window-created', (_event, win) => {
   win.webContents.on('console-message', (e) => console.log(`[${e.level}] ${e.message} ${e.sourceId}:${e.lineNumber}`));
   if (radio) return; // это уже окно настроек
   radio = win;
-  win.webContents.on('did-finish-load', async () => {
+  win.webContents.once('did-finish-load', async () => {
     const begin = Date.now();
     for (const second of times.split(',').map(Number)) {
       await pause(Math.max(0, second * 1000 - (Date.now() - begin)));
@@ -62,7 +64,28 @@ app.on('browser-window-created', (_event, win) => {
     console.log('файл:', fs.readFileSync(path.join(app.getPath('userData'), 'settings.json'), 'utf8').length, 'символов');
     await pause(500);
     await capture(win, 'changed');
+    // Другой язык на ходу: оба окна загружаются заново
+    const other = (await win.webContents.executeJavaScript('radio.init()')).language === 'ru' ? 'en' : 'ru';
+    await settings.webContents.executeJavaScript(`void radio.changeSettings({ language: '${other}' })`);
+    await pause(3000);
+    await capture(win, 'other-language');
+    await capture(settings, 'other-settings');
+    await win.webContents.executeJavaScript("document.getElementById('bagButton').click(); document.getElementById('item-skull').focus()");
+    await pause(300);
+    await capture(win, 'other-bag');
+    await win.webContents.executeJavaScript("document.getElementById('hide').focus({ focusVisible: true })");
+    await win.webContents.executeJavaScript("document.getElementById('size').click()");
+    await pause(700);
+    await capture(win, 'other-mini');
     app.quit();
   });
 });
+// Примерка вида для macOS на Windows: окнам говорим, что мы на маке, остальное не трогаем
+if (look === 'mac') {
+  const handle = ipcMain.handle.bind(ipcMain);
+  ipcMain.handle = (channel, fn) => handle(channel, async (...args) => {
+    const answer = await fn(...args);
+    return answer?.platform ? { ...answer, platform: 'darwin' } : answer;
+  });
+}
 require('../src/main.js');

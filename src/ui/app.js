@@ -5,18 +5,27 @@ import { drawIcon } from './icons.js';
 import { createListener } from './listen.js';
 import { loadImage, makePalette } from './palette.js';
 import { createStatic } from './static.js';
+import { createText, translatePage } from './text.js';
 
 const $ = (id) => document.getElementById(id);
 const { radio } = window;
 const isSpotify = (s) => /spotify/i.test(s.id);
 
 const start = await radio.init();
+const t = createText(start.texts);
+translatePage(t, start.language);
 await document.fonts.load("20px 'Tiny5'", 'aя');
 let { settings } = start;
 const mac = start.platform === 'darwin';
 const scene = createScene($('scene'), () => settings.noteEverySeconds, start.items);
 const air = createStatic(() => settings.hiss);
-if (mac) $('browser').textContent = 'Music';
+if (mac) {
+  $('browser').textContent = 'Music';
+  // Кнопки окна как на маке: слева красная закрывает, жёлтая прячет, зелёная меняет размер
+  document.body.classList.add('mac');
+  $('heading').before($('quit'), $('hide'), $('size'));
+  $('hide').title = t('hideToMenuBar');
+}
 
 let sessions = [];
 let picked = null; // 'spotify' | 'browser' | null = радио решает само
@@ -87,19 +96,13 @@ function watchTrack(session) {
 }
 
 // ---------- Чужая волна: редкий сигнал при смене трека ----------
-const WHISPERS = [
-  'Эта частота закрыта с 1987 года.\nКто тебя сюда пустил?',
-  'Не выключай.\nОно идёт на тишину.',
-  'Если ручку крутишь не ты,\nто кто?',
-  'Приём. Приём.\nМы видим твой экран.',
-  'За окном никого.\nПроверь ещё раз.',
-];
+const WHISPERS = Object.keys(start.texts).filter((key) => key.startsWith('whisper.'));
 function catchSignal() {
   if (air.strange()) return;
   const lasts = air.signal();
   clearTimeout(noticeTimer);
   document.body.classList.add('signal');
-  notice = WHISPERS[Math.floor(Math.random() * WHISPERS.length)];
+  notice = t(WHISPERS[Math.floor(Math.random() * WHISPERS.length)]);
   noticeTimer = setTimeout(() => { notice = null; render(); }, lasts);
   setTimeout(() => {
     document.body.classList.remove('signal');
@@ -119,13 +122,13 @@ async function showCover() {
 
 function describe(session) {
   if (!session) {
-    return picked === 'spotify' ? 'Spotify молчит. Включи там любой трек, радио его поймает.'
-      : picked === 'browser' && mac ? 'Music молчит. Включи там любой трек, радио его поймает.'
-      : picked === 'browser' ? 'В браузере тихо. Включи трек на SoundCloud, радио его поймает.'
-        : 'Старое радио. Батарейки живы, но в эфире тишина.';
+    return picked === 'spotify' ? t('silentSpotify')
+      : picked === 'browser' && mac ? t('silentMusic')
+      : picked === 'browser' ? t('silentBrowser')
+        : t('silent');
   }
-  const track = `${session.title || 'Неизвестный сигнал'}\n${session.artist}`;
-  return session.playing ? track : `На паузе: ${track}`;
+  const track = `${session.title || t('unknownTrack')}\n${session.artist}`;
+  return session.playing ? track : t('paused', { track });
 }
 
 function render() {
@@ -134,7 +137,7 @@ function render() {
   say(notice ?? describe(session));
   // В мини-режиме текста нет, поэтому название трека живёт в заголовке
   const mini = document.body.classList.contains('mini');
-  $('heading').textContent = mini ? session?.title || 'Радио' : sleepLeft ? `Сон: ${sleepLeft} мин` : 'Радио';
+  $('heading').textContent = mini ? session?.title || t('radio') : sleepLeft ? t('sleepHeading', { minutes: sleepLeft }) : t('radio');
   document.body.classList.toggle('playing', Boolean(session?.playing));
   for (const key of document.querySelectorAll('[data-command]')) key.disabled = !session;
   const source = session ? (isSpotify(session) ? 'spotify' : 'browser') : picked;
@@ -205,18 +208,19 @@ async function dress(wallpaper, announce) {
     ctx.drawImage(image, 0, (image.height - slice) * 0.3, image.width, slice, 0, 0, width, height);
     ctx.globalAlpha = 1;
   }
-  if (announce && wallpaper) notify(`Корпус сменил облик. Обои: «${wallpaper.title}».`);
+  if (announce && wallpaper) notify(t('newWallpaper', { title: wallpaper.system ? t('desktop') : wallpaper.title ?? t('untitled') }));
 }
 
 // ---------- Инвентарь ----------
 let bag = start.progress;
 let looking = null; // предмет, про который сейчас текст
+const nameOf = (item) => t(`item.${item.id}.name`);
 const amount = (item, value) => (item.stat.toLowerCase().endsWith('seconds') ? Math.floor(value / 360) / 10 : value);
 
 function about(item) {
-  if (!item) return 'Слушай музыку, и здесь появятся предметы.';
-  if (bag.unlocked.includes(item.id)) return `${item.name}\n${item.text}`;
-  return `${amount(item, bag.values[item.id])} из ${amount(item, item.need)} ${item.goal}`;
+  if (!item) return t('bagHint');
+  if (bag.unlocked.includes(item.id)) return `${nameOf(item)}\n${t(`item.${item.id}.text`)}`;
+  return t('itemProgress', { have: amount(item, bag.values[item.id]), need: amount(item, item.need), goal: t(`item.${item.id}.goal`) });
 }
 
 function drawBag() {
@@ -225,7 +229,7 @@ function drawBag() {
     const button = $(`item-${item.id}`);
     button.hidden = Boolean(item.secret) && !open; // о секретах молчим
     button.setAttribute('aria-pressed', String(bag.worn.includes(item.id)));
-    button.setAttribute('aria-label', open ? item.name : 'Закрытый предмет');
+    button.setAttribute('aria-label', open ? nameOf(item) : t('itemLocked'));
     const ctx = button.firstChild.getContext('2d');
     ctx.clearRect(0, 0, 9, 9);
     drawIcon(ctx, item.icon, 0, 0, open ? null : '#5b6664');
@@ -261,9 +265,9 @@ radio.onProgress((data) => {
   bag = data;
   drawBag();
   if (!data.fresh.length) return;
-  const names = start.items.filter((item) => data.fresh.includes(item.id)).map((item) => item.name);
+  const names = start.items.filter((item) => data.fresh.includes(item.id)).map(nameOf);
   if ($('bag').hidden) $('bagButton').classList.add('fresh');
-  notify(`Получен предмет: ${names.join(', ')}. Уже на радио.`);
+  notify(t('itemFound', { names: names.join(', ') }));
 });
 
 // ---------- Дневник эфира ----------
@@ -278,11 +282,11 @@ async function drawJournal() {
     const text = document.createElement('span');
     mark.textContent = tab === 'top' ? `×${row.count}` : new Date(row.at).toLocaleTimeString('ru', { hour: '2-digit', minute: '2-digit' });
     text.textContent = name;
-    button.title = `${name}\nКлик копирует название`;
+    button.title = `${name}\n${t('copyHint')}`;
     button.append(mark, text);
     button.onclick = () => {
       radio.copy(name);
-      text.textContent = 'Скопировано';
+      text.textContent = t('copied');
       setTimeout(() => { text.textContent = name; }, 900);
     };
     const line = document.createElement('li');
@@ -291,7 +295,7 @@ async function drawJournal() {
   }));
   if (rows.length) return;
   const empty = document.createElement('p');
-  empty.textContent = 'Пока пусто. Трек попадает сюда через 30 секунд.';
+  empty.textContent = t('journalEmpty');
   $('rows').append(empty);
 }
 
@@ -314,12 +318,12 @@ $('sleep').onclick = () => {
   sleepSet = sleepLeft === 0 ? SLEEP_STEPS[0] : SLEEP_STEPS[SLEEP_STEPS.indexOf(sleepSet) + 1] ?? 0;
   sleepLeft = sleepSet; // не ждём ответа, иначе быстрые клики теряются
   radio.sleep(sleepSet);
-  notify(sleepSet ? `Радио уснёт через ${sleepSet} минут. Ещё клик: дольше.` : 'Таймер сна выключен.');
+  notify(sleepSet ? t('sleepSet', { minutes: sleepSet }) : t('sleepOff'));
 };
 function showSleep(minutes) {
   sleepLeft = minutes;
   $('sleep').setAttribute('aria-pressed', String(minutes > 0));
-  $('sleep').title = minutes ? `Уснёт через ${minutes} мин` : 'Таймер сна';
+  $('sleep').title = minutes ? t('sleepIn', { minutes }) : t('sleepTimer');
   render();
 }
 radio.onSleep(showSleep);
@@ -356,7 +360,7 @@ function showSize(mini) {
   document.body.classList.toggle('mini', mini);
   if (mini) { openBag(false); openJournal(false); }
   scene.resize(mini ? 'mini' : 'full');
-  $('size').title = mini ? 'Развернуть' : 'Уменьшить';
+  $('size').title = t(mini ? 'grow' : 'shrink');
   render();
 }
 $('size').onclick = async () => {
@@ -388,7 +392,7 @@ scene.run((dt) => {
   return { noise, dark, signal: air.strange(), playing, progress: progress(session), volume: volumeOf(session) ?? 0, ...moves };
 });
 
-if (start.busyKeys.length) notify('Часть горячих клавиш занята. Поменять их можно в настройках.');
+if (start.busyKeys.length) notify(t('keysTaken'));
 
 radio.onCover(({ id, image }) => { covers[id] = image; showCover(); });
 radio.onHotkey((action) => {

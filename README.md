@@ -1,96 +1,75 @@
 # Pixel Radio
 
-Старое радио на рабочем столе, в окне «осмотра предмета», как в хоррорах с PS1.
-Корпус красится под твои обои, а управляет радио тем, что уже играет в Spotify или браузере.
+[Русский](README.ru.md)
 
-![Три модели радио перекрашиваются под обои, ноты вылетают в такт](assets/radio.gif)
+An old radio for your desktop, shown like an item you'd examine in a PS1 horror game.
+It takes its colors from your wallpaper and controls whatever is already playing in Spotify or your browser.
 
-*Обои, треки и обложки на гифке придуманы для показа.*
+![Three radio models change color to match the wallpaper while notes fly out to the beat](assets/radio.gif)
 
-## Установка
+*The wallpapers, tracks and covers in this GIF were made up for the demo.*
 
-Готовые файлы собирает GitHub: вкладка Actions, последний запуск «Сборка», внизу раздел Artifacts.
+## Install
 
-**Windows 10 и 11.** Скачать `Pixel-Radio-Setup-….exe`, дважды кликнуть. Радио встанет само, ярлык появится на рабочем столе.
-Windows предупредит о неизвестном издателе: программа не подписана, сертификат платный. «Подробнее», затем «Выполнить в любом случае».
+GitHub builds the installers: open the Actions tab, pick the latest successful run, and scroll down to Artifacts.
 
-**macOS 14.2 и новее.** `arm64` для Mac на M1 и новее, `x64` для Intel. Открыть `.dmg`, перетащить радио в Applications.
-При первом запуске macOS его заблокирует: Системные настройки, «Конфиденциальность и безопасность», внизу «Всё равно открыть».
-Потом она спросит про звук и про управление Spotify или Music. Без первого радио не качается в такт, без второго не видит треки.
+**Windows 10 and 11.** Download `Pixel-Radio-Setup-….exe` and double-click it. The radio installs itself and puts a shortcut on your desktop.
+Windows will warn about an unknown publisher, because the app isn't signed (certificates cost money). Click "More info", then "Run anyway".
 
-## Что радио знает о тебе
+**macOS 14.2 or newer.** Get `arm64` for Apple silicon (M1 and later) or `x64` for Intel. Open the `.dmg` and drag the radio to Applications.
+macOS will block the first launch: go to System Settings, Privacy & Security, and click "Open Anyway" near the bottom.
+It will then ask about audio and about controlling Spotify or Music. Without the first, the radio can't move to the beat. Without the second, it can't see your tracks.
 
-- Слушает звук колонок, чтобы качаться в такт. Не записывает и никуда не отправляет.
-- Счёт треков, дневник и настройки лежат только на твоём компьютере: `%APPDATA%\pixel-radio` или `~/Library/Application Support/pixel-radio`.
-- На Windows радио само в интернет не ходит. На маке скачивает обложку текущего трека с серверов Spotify.
+## Privacy
 
-## Что умеет
+- The radio listens to your computer's sound so it can move to the beat. It doesn't record or send anything.
+- Track counts, the radio log and settings stay on your computer, in `%APPDATA%\pixel-radio` or `~/Library/Application Support/pixel-radio`.
+- On Windows the radio never goes online by itself. On macOS it downloads the current track's cover from Spotify's servers.
 
-- **Обои.** Цвета корпуса, окна и нот берутся из текущих обоев, сами обои стоят фоном. Сменил обои: радио перекрасилось. Тёмные обои дают потёртый корпус, светлые почти новый.
-- **Музыка.** Радио не играет звук само, а управляет тем, что уже играет: назад, пауза, дальше. Стрелка на шкале показывает место в треке.
-- **Смена трека.** Эфир шипит, стрелка ищет волну, текст превращается в кашу, потом на кассете проявляется обложка. Нет обложки: на кассете обои.
-- **Инвентарь.** Кнопка с четырьмя квадратами. Предметы выдаются за прослушанное, клик надевает и снимает.
-- **Модели.** Сочные обои дают бумбокс, тёмные и блёклые рацию, спокойные ламповый приёмник. Выбрать вручную: в настройках или правой кнопкой по значку у часов.
-- **Дневник эфира.** Кнопка-список: последние 20 треков и топ недели. Клик по строке копирует название.
-- **Таймер сна.** Кнопка-луна: 15, 30, 60, 90 минут, потом выключается. В последнюю минуту звук плавно стихает, затем пауза, громкость возвращается. Тронул громкость, пока стихает: таймер отменён.
-- **Ночь.** С полуночи до шести (часы меняются) темнеет, шкала светится, ноты плывут медленнее.
-- **Источник.** Кнопки «Spotify» и «Браузер». Повторный клик возвращает автовыбор: радио берёт то, что звучит. Если источник закрыт, кнопка его откроет.
-- **Один источник за раз.** Включил трек в браузере, Spotify встаёт на паузу, и наоборот. Отключается в настройках.
-- **Реакция на музыку.** Радио слышит звук колонок. Бас толкает динамики и корпус, голос и гитары зажигают шкалу, тарелки трясут антенну, ноты вылетают на ударе. Звук не записывается и никуда не уходит.
-- **Громкость.** Шкала под текстом (клик или протяжка), динамик слева от неё выключает звук. Ещё работают колёсико над окном и левая ручка на корпусе. Меняет громкость источника (Spotify или всего браузера), а не всей Windows.
-- **Осмотр.** Радио можно крутить мышкой, через 4 секунды оно само вернётся лицом.
-- **Горячие клавиши.** Ctrl+Alt и: P пауза, точка дальше, запятая назад, = громче, - тише, R спрятать или достать. Меняются в настройках.
-- **Мини-режим.** Кнопка с маленьким квадратом внутри большого уменьшает радио: остаются бумбокс, пауза и громкость. Размер и место запоминаются.
-- **Значок возле часов.** Кнопка «_» прячет радио туда. Клик по значку или по ярлыку достаёт обратно, правая кнопка открывает меню. Крестик закрывает совсем.
-- **Окно.** Таскать за верхнюю полоску, булавка включает «поверх всех окон».
+## Features
 
-## Настройки
+- **Wallpaper.** The casing, window and notes take their colors from your current wallpaper. Dark wallpapers give you a worn casing, bright ones a nearly new one.
+- **Playback.** The radio doesn't play music itself. It controls what's already playing: previous, pause, next, volume. The needle on the dial shows your place in the track.
+- **One source at a time.** Play something in the browser and Spotify pauses, and vice versa. You can turn this off.
+- **Moves to the beat.** Bass pushes the speakers, vocals and guitars light up the dial, cymbals shake the antenna, and notes fly out on the beat.
+- **Track changes.** The air fills with static, the needle hunts for the signal, and then the cover appears on the cassette.
+- **Three models.** Boombox, tube radio and walkie-talkie. The radio picks one to match your wallpaper, or you can choose.
+- **Inventory.** Listening earns you items. Click one to put it on or take it off.
+- **Radio log.** Your last 20 tracks and the week's top. Click a row to copy the name.
+- **Sleep timer.** 15, 30, 60 or 90 minutes. The sound fades during the last minute, then the music pauses.
+- **Night mode.** The radio goes dark, the dial glows and the notes drift more slowly.
+- **Mini mode and tray icon.** Shrink the radio, or hide it next to the clock.
+- **Hotkeys.** Ctrl+Alt plus: P pause, period next, comma previous, = louder, - quieter, R show or hide.
 
-Кнопка с ползунками на радио или правая кнопка по значку у часов. Всё применяется сразу.
-Там модель, цвета, отклик на звук, частота нот, шипение, ночные часы, горячие клавиши и автозапуск.
+## Settings
 
-- **Спокойный режим** убирает помехи и красный свет. Включи, если мерцание неприятно или опасно.
-- **Wallpaper Engine** радио находит через Steam на любом диске. Не нашло: кнопка «Папка». Не запущен: берутся обычные обои Windows.
+Click the sliders button on the radio, or right-click the tray icon. Changes apply right away. The interface is available in English and Russian.
 
-## Чего нет
+- **Calm mode** removes the static and the red light. Turn it on if flicker is unpleasant or unsafe for you.
+- **Wallpaper Engine** is found through Steam on any drive. If it isn't found, use the "Folder" button. If it isn't running, the radio uses your regular Windows wallpaper.
 
-- Windows не сообщает, какой сайт играет, поэтому «Браузер» ловит и SoundCloud, и YouTube.
-- Радио слышит всё, что идёт в колонки: звук игры или Discord поверх музыки тоже качнёт динамики.
-- Громкость работает для приложений, которые играют в устройство по умолчанию.
-- Если мониторов несколько, берутся обои первого.
-- **На маке** радио видит только Spotify и Music, браузер нет. У Music нет обложек. Wallpaper Engine на маке не бывает, цвета идут с обычных обоев.
-- **Версию для мака ещё не проверяли на живом компьютере с музыкой.** Проверено только, что она собирается и запускается.
+## Limitations
 
-## Для разработки
+- Windows doesn't say which site is playing, so "Browser" covers SoundCloud, YouTube and everything else.
+- The radio hears everything your computer plays, so game sound or Discord over your music will move the speakers too.
+- Volume control works for apps that play through the default audio device.
+- With several monitors, the radio uses the first one's wallpaper.
+- **On macOS** the radio only sees Spotify and Music, not browsers. Music has no covers.
+- **The macOS version hasn't been tested with real music on a real Mac yet.** We only know that it builds, and that the Apple silicon version starts.
 
-Нужен Node.js. На Windows помощник собирается сам, компилятором, который уже есть в системе.
+## Development
+
+You need Node.js. On Windows the native helper is built with the compiler that ships with the system.
 
 ```
 npm install
 npm start
+npm test
 ```
 
-- `npm test`: тесты.
-- `npm run dist:win` и `npm run dist:mac`: установщики в папку `dist`. Маковский собирается только на маке, поэтому его делает GitHub Actions.
-- `npm run gif`: переснять гифку. `npm run icon`: перерисовать иконки. `npm run shortcut`: ярлык на рабочий стол для версии из исходников.
-- `npx electron tools/shot.js shots 5`: снимки радио и окна настроек.
-- `node tools/check-packaged.mjs "dist/win-unpacked/Pixel Radio.exe"`: проверить собранную программу.
+`npm run dist:win` and `npm run dist:mac` build the installers into `dist`. The macOS one has to be built on a Mac, so GitHub Actions does it.
+All visible text lives in `src/lang`. A file-by-file overview is in the [Russian README](README.ru.md), and code comments are in Russian too.
 
-### Что где лежит
+## License
 
-- `src/main.js`: окна, значок у часов, горячие клавиши, связь частей.
-- `src/settings.js`: настройки по умолчанию и проверка значений.
-- `src/media.js`: что играет и команды. На Windows через `native/win` (маленькая программа на C#: медиасессии и громкость приложений), на маке через AppleScript из `src/media-mac.js`. Ключи API и логины не нужны.
-- `src/wallpaper.js`, `src/steam.js`: обои и поиск Wallpaper Engine.
-- `src/only-one.js`: следит, чтобы звучал один источник.
-- `src/progress.js`, `src/journal.js`, `src/sleep.js`: счёт, дневник, таймер сна.
-- `src/items.json`: предметы инвентаря. Название, текст, условие (`stat` и `need`), иконка 9×9 буквами. Новый предмет появится в списке сам, а его вид рисуется в `scene.js` и `models.js`.
-- `src/ui/app.js`: текст, кнопки, вращение. `settings.js`: окно настроек.
-- `src/ui/scene.js`, `models.js`: Three.js, эффекты PS1, три корпуса. `palette.js`: цвета из картинки.
-- `src/ui/listen.js`, `beat.js`, `static.js`: звук колонок, поиск ударов, помехи.
-
-## История
-
-- 2026-12-15: идея с интернет-радио, странами и скинами под жанр.
-- 2026-12-21: концепт сменён на обои + Spotify/SoundCloud + PS1, первая рабочая версия. Потом добавлены реакция на звук, громкость, мини-режим, значок у часов, обложки, помехи, инвентарь, ночь, горячие клавиши, три модели, дневник и таймер сна.
-- 2026-12-22: установщик, окно настроек, обычные обои вместо Wallpaper Engine, свой помощник вместо PowerShell, версия для мака.
+[MIT](LICENSE). Bundled: Three.js (MIT) and the Tiny5 font (OFL).

@@ -3,44 +3,49 @@
 <head>
   <meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'">
-  <title>Настройки радио</title>
+  <title>Pixel Radio</title>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="settings.css">
 </head>
 <body>
   <form id="form">
     <section>
-      <h2>Вид</h2>
-      <label>Модель <select id="model"></select></label>
-      <label>Цвета берём <select id="wallpaperSource">
-        <option value="auto">из Wallpaper Engine</option>
-        <option value="system">с обычных обоев</option>
+      <h2 data-t="look"></h2>
+      <label><span data-t="language"></span> <select id="language">
+        <option value="auto" data-t="languageAuto"></option>
+        <option value="ru">Русский</option>
+        <option value="en">English</option>
       </select></label>
-      <div class="line" id="engine"><span id="folder"></span><button type="button" class="slot" id="pick">Папка</button></div>
-      <label><span>Поверх всех окон</span><input type="checkbox" id="alwaysOnTop"></label>
-      <label id="loginLine"><span>Запускать вместе с системой</span><input type="checkbox" id="login"></label>
+      <label><span data-t="model"></span> <select id="model"></select></label>
+      <label><span data-t="colors"></span> <select id="wallpaperSource">
+        <option value="auto" data-t="fromEngine"></option>
+        <option value="system" data-t="fromSystem"></option>
+      </select></label>
+      <div class="line" id="engine"><span id="folder"></span><button type="button" class="slot" id="pick" data-t="folder"></button></div>
+      <label><span data-t="pin"></span><input type="checkbox" id="alwaysOnTop"></label>
+      <label id="loginLine"><span data-t="login"></span><input type="checkbox" id="login"></label>
     </section>
     <section>
-      <h2>Музыка</h2>
-      <label><span>Один источник за раз<small>Включил браузер, Spotify встал на паузу. И наоборот</small></span><input type="checkbox" id="onlyOne"></label>
-      <label>Отклик на звук <output></output><input type="range" id="sensitivity" min="0.3" max="4" step="0.1"></label>
-      <label>Ноты <select id="notes">
-        <option value="[5,12]">редко</option>
-        <option value="[1.5,5]">обычно</option>
-        <option value="[0.6,2.5]">часто</option>
+      <h2 data-t="music"></h2>
+      <label><span><span data-t="onlyOne"></span><small data-t="onlyOneHint"></small></span><input type="checkbox" id="onlyOne"></label>
+      <label><span data-t="sensitivity"></span> <output></output><input type="range" id="sensitivity" min="0.3" max="4" step="0.1"></label>
+      <label><span data-t="notes"></span> <select id="notes">
+        <option value="[5,12]" data-t="notesRare"></option>
+        <option value="[1.5,5]" data-t="notesUsual"></option>
+        <option value="[0.6,2.5]" data-t="notesOften"></option>
       </select></label>
     </section>
     <section>
-      <h2>Эфир</h2>
-      <label><span>Спокойный режим<small>Без мерцания: ни помех, ни красного света</small></span><input type="checkbox" id="calm"></label>
-      <label>Шипение <output></output><input type="range" id="hiss" min="0" max="0.1" step="0.005"></label>
-      <label><span>Странные сигналы</span><input type="checkbox" id="signals"></label>
-      <label><span>Ночной режим</span><input type="checkbox" id="nightOn"></label>
-      <div class="line" id="nightLine">с <input type="number" id="nightFrom" min="0" max="23" aria-label="Ночь начинается, час"> до <input type="number" id="nightTo" min="0" max="23" aria-label="Ночь кончается, час"> часов</div>
+      <h2 data-t="air"></h2>
+      <label><span><span data-t="calm"></span><small data-t="calmHint"></small></span><input type="checkbox" id="calm"></label>
+      <label><span data-t="hiss"></span> <output></output><input type="range" id="hiss" min="0" max="0.1" step="0.005"></label>
+      <label><span data-t="signals"></span><input type="checkbox" id="signals"></label>
+      <label><span data-t="night"></span><input type="checkbox" id="nightOn"></label>
+      <div class="line" id="nightLine"><span data-t="nightFrom"></span> <input type="number" id="nightFrom" min="0" max="23" data-t-label="nightFromLabel"> <span data-t="nightTo"></span> <input type="number" id="nightTo" min="0" max="23" data-t-label="nightToLabel"> <span data-t="nightHours"></span></div>
     </section>
     <section>
-      <h2>Горячие клавиши</h2>
-      <p>Щёлкни по полю и нажми сочетание. Backspace отключает.</p>
+      <h2 data-t="hotkeys"></h2>
+      <p data-t="hotkeysHint"></p>
       <div id="hotkeys"></div>
     </section>
   </form>

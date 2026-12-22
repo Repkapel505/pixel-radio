@@ -39,8 +39,8 @@ function readEngine(root) {
   const preview = path.join(dir, project.preview ?? 'preview.jpg');
   const mime = MIME[path.extname(preview).toLowerCase()];
   if (!mime || !fs.existsSync(preview)) return null;
-  const title = project.title ?? 'без названия';
-  return { key: title, title, image: `data:${mime};base64,${fs.readFileSync(preview).toString('base64')}` };
+  const title = project.title ?? null;
+  return { key: title ?? 'без названия', title, image: `data:${mime};base64,${fs.readFileSync(preview).toString('base64')}` };
 }
 
 // ---------- Обычные обои ----------
@@ -64,7 +64,7 @@ async function readSystem(file) {
   }
   if (image.isEmpty()) return null;
   const small = image.resize({ width: 512 });
-  return { key: stamp(file), title: 'Рабочий стол', image: `data:image/jpeg;base64,${small.toJPEG(85).toString('base64')}` };
+  return { key: stamp(file), system: true, image: `data:image/jpeg;base64,${small.toJPEG(85).toString('base64')}` };
 }
 
 // getSettings(): текущие настройки. onChange(обои или null)

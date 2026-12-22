@@ -9,35 +9,35 @@
 <body>
   <main class="panel" id="panel">
     <header class="bar">
-      <h1 id="heading">Радио</h1>
-      <button id="bagButton" aria-pressed="false" title="Инвентарь"><svg viewBox="0 0 9 9"><path d="M1 1h3v3H1zM5 1h3v3H5zM1 5h3v3H1zM5 5h3v3H5z"/></svg></button>
-      <button id="journalButton" aria-pressed="false" title="Дневник эфира"><svg viewBox="0 0 9 9"><path d="M1 1h1v1H1zM3 1h5v1H3zM1 4h1v1H1zM3 4h5v1H3zM1 7h1v1H1zM3 7h5v1H3z" fill-rule="evenodd"/></svg></button>
-      <button id="sleep" aria-pressed="false" title="Таймер сна"><svg viewBox="0 0 9 9"><path d="M3 0h2v1H4v1H3v3h1v1h1v1h2V6h1v1H7v1H6v1H3V8H2V7H1V3h1V1h1z" fill-rule="evenodd"/></svg></button>
-      <button id="gear" title="Настройки"><svg viewBox="0 0 9 9"><path d="M1 1h4V0h2v1h1v1H7v1H5V2H1zM1 4h1V3h2v1h4v1H4v1H2V5H1zM1 7h4V6h2v1h1v1H7v1H5V8H1z"/></svg></button>
-      <button id="hide" title="Спрятать к часам"><svg viewBox="0 0 9 9"><path d="M1 6h7v2H1z"/></svg></button>
-      <button id="size" title="Уменьшить"><svg viewBox="0 0 9 9"><path class="shrink" d="M1 1h7v7H1zM2 2v5h5V2zM4 4h3v3H4z" fill-rule="evenodd"/><path class="grow" d="M1 1h7v7H1zM2 3v4h5V3z" fill-rule="evenodd"/></svg></button>
-      <button id="pin" aria-pressed="true" title="Поверх всех окон"><svg viewBox="0 0 9 9"><path d="M2 0h5v1H6v3h1v1h1v1H5v3H4V6H1V5h1V4h1V1H2z"/></svg></button>
-      <button id="quit" title="Закрыть совсем"><svg viewBox="0 0 9 9"><path d="M1 1h2v1h1v1h1V2h1V1h2v2H7v1H6v1h1v1h1v2H6V7H5V6H4v1H3v1H1V6h1V5h1V4H2V3H1z"/></svg></button>
+      <h1 id="heading" data-t="radio"></h1>
+      <button id="bagButton" aria-pressed="false" data-t-title="bag"><svg viewBox="0 0 9 9"><path d="M1 1h3v3H1zM5 1h3v3H5zM1 5h3v3H1zM5 5h3v3H5z"/></svg></button>
+      <button id="journalButton" aria-pressed="false" data-t-title="journal"><svg viewBox="0 0 9 9"><path d="M1 1h1v1H1zM3 1h5v1H3zM1 4h1v1H1zM3 4h5v1H3zM1 7h1v1H1zM3 7h5v1H3z" fill-rule="evenodd"/></svg></button>
+      <button id="sleep" aria-pressed="false" data-t-title="sleepTimer"><svg viewBox="0 0 9 9"><path d="M3 0h2v1H4v1H3v3h1v1h1v1h2V6h1v1H7v1H6v1H3V8H2V7H1V3h1V1h1z" fill-rule="evenodd"/></svg></button>
+      <button id="gear" data-t-title="settings"><svg viewBox="0 0 9 9"><path d="M1 1h4V0h2v1h1v1H7v1H5V2H1zM1 4h1V3h2v1h4v1H4v1H2V5H1zM1 7h4V6h2v1h1v1H7v1H5V8H1z"/></svg></button>
+      <button id="hide" data-t-title="hideToTray"><svg viewBox="0 0 9 9"><path d="M1 6h7v2H1z"/></svg></button>
+      <button id="size" data-t-title="shrink"><svg viewBox="0 0 9 9"><path class="shrink" d="M1 1h7v7H1zM2 2v5h5V2zM4 4h3v3H4z" fill-rule="evenodd"/><path class="grow" d="M1 1h7v7H1zM2 3v4h5V3z" fill-rule="evenodd"/></svg></button>
+      <button id="pin" aria-pressed="true" data-t-title="pin"><svg viewBox="0 0 9 9"><path d="M2 0h5v1H6v3h1v1h1v1H5v3H4V6H1V5h1V4h1V1H2z"/></svg></button>
+      <button id="quit" data-t-title="quit"><svg viewBox="0 0 9 9"><path d="M1 1h2v1h1v1h1V2h1V1h2v2H7v1H6v1h1v1h1v2H6V7H5V6H4v1H3v1H1V6h1V5h1V4H2V3H1z"/></svg></button>
     </header>
-    <div class="stage" id="stage" title="Потяни, чтобы покрутить. Колёсико: громкость"><canvas id="backdrop" width="86" height="56"></canvas><canvas id="snow" width="86" height="56"></canvas></div>
+    <div class="stage" id="stage" data-t-title="stage"><canvas id="backdrop" width="86" height="56"></canvas><canvas id="snow" width="86" height="56"></canvas></div>
     <p class="text" id="text"></p>
-    <section class="bag" id="bag" aria-label="Инвентарь" hidden><div id="items"></div><p id="about"><svg id="lock" viewBox="0 0 9 9" role="img" aria-label="Закрыто"><path d="M3 0h3v1h1v3h1v5H1V4h1V1h1zM3 1v3h3V1zM4 5v2h1V5z" fill-rule="evenodd"/></svg><span id="aboutText"></span></p></section>
-    <section class="journal" id="journal" aria-label="Дневник эфира" hidden>
-      <div class="tabs"><button class="slot" id="recent">Эфир</button><button class="slot" id="top">Топ недели</button></div>
+    <section class="bag" id="bag" data-t-label="bag" hidden><div id="items"></div><p id="about"><svg id="lock" viewBox="0 0 9 9" role="img" data-t-label="locked"><path d="M3 0h3v1h1v3h1v5H1V4h1V1h1zM3 1v3h3V1zM4 5v2h1V5z" fill-rule="evenodd"/></svg><span id="aboutText"></span></p></section>
+    <section class="journal" id="journal" data-t-label="journal" hidden>
+      <div class="tabs"><button class="slot" id="recent" data-t="recent"></button><button class="slot" id="top" data-t="top"></button></div>
       <ol id="rows" tabindex="0"></ol>
     </section>
     <div class="loud">
-      <button id="mute" title="Выключить звук" aria-pressed="false"><svg viewBox="0 0 9 9"><path d="M1 3h2V2h1V1h1v7H4V7H3V6H1z"/><path class="waves" d="M6 3h1v3H6zM8 2h1v5H8z"/></svg></button>
-      <div class="track" id="volume" tabindex="0" role="slider" aria-label="Громкость" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+      <button id="mute" data-t-title="mute" aria-pressed="false"><svg viewBox="0 0 9 9"><path d="M1 3h2V2h1V1h1v7H4V7H3V6H1z"/><path class="waves" d="M6 3h1v3H6zM8 2h1v5H8z"/></svg></button>
+      <div class="track" id="volume" tabindex="0" role="slider" data-t-label="volume" aria-valuemin="0" aria-valuemax="100"><i></i></div>
       <output id="percent"></output>
     </div>
     <footer class="controls">
       <button class="slot" id="spotify">Spotify</button>
-      <button class="slot" id="browser">Браузер</button>
+      <button class="slot" id="browser" data-t="browser"></button>
       <span class="gap"></span>
-      <button class="key" data-command="prev" title="Назад"><svg viewBox="0 0 9 9"><path d="M1 1h1v7H1zM7 1h1v7H7V7H6V6H5V5H4V4h1V3h1V2h1z"/></svg></button>
-      <button class="key" data-command="toggle" id="toggle" title="Играть или пауза"><svg viewBox="0 0 9 9"><path class="play" d="M2 1h2v1h1v1h1v1h1v1H6v1H5v1H4v1H2z"/><path class="pause" d="M2 1h2v7H2zM5 1h2v7H5z"/></svg></button>
-      <button class="key" data-command="next" title="Дальше"><svg viewBox="0 0 9 9"><path d="M7 1h1v7H7zM1 1h1v1h1v1h1v1h1v1H4v1H3v1H2v1H1z"/></svg></button>
+      <button class="key" data-command="prev" data-t-title="prev"><svg viewBox="0 0 9 9"><path d="M1 1h1v7H1zM7 1h1v7H7V7H6V6H5V5H4V4h1V3h1V2h1z"/></svg></button>
+      <button class="key" data-command="toggle" id="toggle" data-t-title="toggle"><svg viewBox="0 0 9 9"><path class="play" d="M2 1h2v1h1v1h1v1h1v1H6v1H5v1H4v1H2z"/><path class="pause" d="M2 1h2v7H2zM5 1h2v7H5z"/></svg></button>
+      <button class="key" data-command="next" data-t-title="next"><svg viewBox="0 0 9 9"><path d="M7 1h1v7H7zM1 1h1v1h1v1h1v1h1v1H4v1H3v1H2v1H1z"/></svg></button>
     </footer>
   </main>
   <canvas class="scene" id="scene"></canvas>

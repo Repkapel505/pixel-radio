@@ -1,0 +1,2 @@
+NSAudioCaptureUsageDescription = "Радио слушает звук компьютера, чтобы качаться в такт. Ничего не записывается и не отправляется.";
+NSAppleEventsUsageDescription = "Радио узнаёт, что играет в Spotify и Music, и переключает треки.";

@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const items = require('./items.json');
 const { createJournal } = require('./journal');
+const { LANGUAGES, pickLanguage } = require('./lang');
 const { createMedia } = require('./media');
 const { createOnlyOne } = require('./only-one');
 const { createProgress } = require('./progress');
@@ -24,6 +25,9 @@ let mini = false;
 let busyKeys = [];
 let settings;
 let settingsWin;
+let language; // 'ru' или 'en'
+const t = (key) => LANGUAGES[language][key];
+const systemLanguages = () => app.getPreferredSystemLanguages();
 const state = { sessions: [], wallpaper: null, covers: {} }; // последнее известное: отдаём окну при загрузке
 
 const send = (channel, data) => {
@@ -153,6 +157,8 @@ function startCounting() {
 // ---------- Настройки ----------
 const viewSettings = () => ({
   settings,
+  language,
+  texts: LANGUAGES[language],
   models: MODELS,
   busyKeys,
   platform: process.platform,
@@ -170,10 +176,24 @@ function changeSettings({ login, ...patch } = {}) {
   if (JSON.stringify(old.hotkeys) !== JSON.stringify(settings.hotkeys)) busyKeys = registerHotkeys();
   if (old.alwaysOnTop !== settings.alwaysOnTop) win.setAlwaysOnTop(settings.alwaysOnTop);
   if (old.model !== settings.model) drawMenu();
+  if (old.language !== settings.language) changeLanguage();
   wallpaper.update();
   onlyOne(state.sessions, settings.onlyOne);
   send('settings', settings);
   settingsWin?.webContents.send('settings', settings);
+}
+
+// Проще загрузить окна заново, чем переписывать каждую надпись: всё состояние хранится здесь
+function changeLanguage() {
+  const next = pickLanguage(settings.language, systemLanguages());
+  if (next === language) return;
+  language = next;
+  drawMenu();
+  updateTray();
+  setImmediate(() => { // сначала уйдёт ответ окну настроек
+    win.reload();
+    settingsWin?.reload();
+  });
 }
 
 function openSettings() {
@@ -186,7 +206,7 @@ function openSettings() {
     height: 720,
     minWidth: 380,
     minHeight: 320,
-    title: 'Настройки радио',
+    title: t('settingsTitle'),
     icon: asset('icon.ico'),
     backgroundColor: '#18201f',
     autoHideMenuBar: true,
@@ -262,27 +282,27 @@ function createTray() {
 
 function drawMenu() {
   tray?.setContextMenu(Menu.buildFromTemplate([
-    { label: 'Показать радио', click: showRadio },
-    { label: 'Спрятать', click: () => win.hide() },
+    { label: t('trayShow'), click: showRadio },
+    { label: t('trayHide'), click: () => win.hide() },
     {
-      label: 'Модель',
-      submenu: Object.entries(MODELS).map(([id, label]) => ({
-        label,
+      label: t('model'),
+      submenu: MODELS.map((id) => ({
+        label: t(`model.${id}`),
         type: 'radio',
         checked: id === settings.model,
         click: () => changeSettings({ model: id }),
       })),
     },
-    { label: 'Настройки', click: openSettings },
+    { label: t('settings'), click: openSettings },
     { type: 'separator' },
-    { label: 'Закрыть совсем', click: () => app.quit() },
+    { label: t('quit'), click: () => app.quit() },
   ]));
 }
 
 // Подсказка при наведении: что сейчас играет
 function updateTray() {
   const track = state.sessions.find((s) => s.playing);
-  const text = track ? [track.title, track.artist].filter(Boolean).join(' · ') : 'Pixel Radio: тишина в эфире';
+  const text = track ? [track.title, track.artist].filter(Boolean).join(' · ') : t('traySilent');
   tray?.setToolTip(text.slice(0, 120));
 }
 
@@ -310,6 +330,8 @@ function createWindow() {
 ipcMain.handle('init', () => ({
   ...state,
   settings,
+  language,
+  texts: LANGUAGES[language],
   platform: process.platform,
   items,
   progress: progress.view(),
@@ -367,13 +389,13 @@ ipcMain.handle('pause-hotkeys', (_event, paused) => {
 });
 ipcMain.handle('pick-folder', async () => {
   const { filePaths: [folder] } = await dialog.showOpenDialog(settingsWin, {
-    title: 'Папка wallpaper_engine',
+    title: t('pickTitle'),
     defaultPath: wallpaper.folder() ?? undefined,
     properties: ['openDirectory'],
   });
   if (folder) {
     if (fs.existsSync(path.join(folder, 'config.json'))) changeSettings({ wallpaperEnginePath: folder });
-    else dialog.showMessageBox(settingsWin, { message: 'Это не папка Wallpaper Engine', detail: 'Внутри должен лежать файл config.json. Обычно папка называется wallpaper_engine.' });
+    else dialog.showMessageBox(settingsWin, { message: t('pickWrong'), detail: t('pickWrongDetail') });
   }
   return viewSettings();
 });
@@ -394,6 +416,7 @@ if (!app.requestSingleInstanceLock()) {
       callback(request.frame ? { video: request.frame, audio: 'loopback' } : null);
     });
     settings = clean(loadData('settings.json'));
+    language = pickLanguage(settings.language, systemLanguages());
     loadProgress();
     busyKeys = registerHotkeys();
     createWindow();

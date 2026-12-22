@@ -12,6 +12,16 @@ const sources = ['helper.cs', 'volume.cs'].map((name) => path.join(dir, name));
 const time = (file) => (fs.existsSync(file) ? fs.statSync(file).mtimeMs : 0);
 if (process.argv.includes('--new') && time(target) > Math.max(...sources.map(time))) process.exit(0);
 
+// Радио уже запущено и держит файл: git мог просто обновить даты исходников. Старый помощник годится, запуску не мешаем
+if (process.argv.includes('--new') && fs.existsSync(target)) {
+  try {
+    fs.closeSync(fs.openSync(target, 'r+'));
+  } catch {
+    console.warn('Помощник занят запущенным радио, оставляю прежний. Менял native/win: закрой радио и запусти npm run helper');
+    process.exit(0);
+  }
+}
+
 const windows = process.env.SystemRoot ?? 'C:\\Windows';
 const net = path.join(windows, 'Microsoft.NET', 'Framework64', 'v4.0.30319');
 const references = [

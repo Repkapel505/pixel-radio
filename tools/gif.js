@@ -1,11 +1,12 @@
-// Снимает гифку для README: npm run gif
+// Снимает гифки для README: npm run gif (английская) и npm run gif -- ru
 // Обои, обложки, треки и звук здесь придуманы, поэтому в кадр не попадает ничего чужого и личного.
 const { app, nativeImage, session } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 const { GIFEncoder, quantize, applyPalette } = require('gifenc');
 
-const OUT = path.join(__dirname, '..', 'assets', 'radio.gif');
+const [language = 'en', dir] = process.argv.slice(2);
+const OUT = path.join(__dirname, '..', 'assets', language === 'ru' ? 'radio.ru.gif' : 'radio.gif');
 const [W, H] = [640, 576];
 const SPOT = { x: 256, y: 16 }; // где на обоях стоит радио
 const FPS = 12;
@@ -33,12 +34,17 @@ function landscape({ top, bottom, orb, hills, seed, trees }) {
   return data;
 }
 
+const say = (ru, en) => {
+  const [title, artist, track] = language === 'ru' ? ru : en;
+  return { title, artist, track };
+};
+
 const SCENES = [
-  { model: 'boombox', title: 'Закат', artist: 'Кассетный Кот', track: 'Последний трамвай', seed: 1,
+  { model: 'boombox', ...say(['Закат', 'Кассетный Кот', 'Последний трамвай'], ['Sunset', 'Cassette Cat', 'The Last Tram']), seed: 1,
     top: [58, 28, 84], bottom: [244, 128, 84], orb: [255, 214, 120], hills: [[140, 62, 98], [88, 38, 80], [42, 20, 50]] },
-  { model: 'tube', title: 'Туманный лес', artist: 'Лампа и Провод', track: 'Тёплый шум', seed: 4, trees: true,
+  { model: 'tube', ...say(['Туманный лес', 'Лампа и Провод', 'Тёплый шум'], ['Misty Forest', 'Lamp & Wire', 'Warm Noise']), seed: 4, trees: true,
     top: [30, 62, 58], bottom: [156, 190, 142], orb: [232, 236, 190], hills: [[86, 130, 98], [44, 84, 66], [18, 42, 36]] },
-  { model: 'walkie', title: 'Полярная ночь', artist: 'Станция 17', track: 'Приём, как слышно', seed: 7,
+  { model: 'walkie', ...say(['Полярная ночь', 'Станция 17', 'Приём, как слышно'], ['Polar Night', 'Station 17', 'Do You Copy']), seed: 7,
     top: [10, 16, 44], bottom: [54, 112, 160], orb: [226, 240, 255], hills: [[92, 140, 176], [48, 82, 124], [16, 28, 56]] },
 ].map((scene, i) => {
   const pixels = landscape(scene);
@@ -48,7 +54,7 @@ const SCENES = [
 });
 
 const profile = fs.mkdtempSync(path.join(app.getPath('temp'), 'pixel-radio-gif-'));
-const setup = { sensitivity: 2, noteEverySeconds: [1, 2.2], calm: true, night: null, model: SCENES[0].model, hotkeys: { toggle: '', next: '', prev: '', louder: '', quieter: '', show: '' } };
+const setup = { language, sensitivity: 2, noteEverySeconds: [1, 2.2], calm: true, night: null, model: SCENES[0].model, hotkeys: { toggle: '', next: '', prev: '', louder: '', quieter: '', show: '' } };
 fs.writeFileSync(path.join(profile, 'settings.json'), JSON.stringify(setup));
 fs.writeFileSync(path.join(profile, 'window.json'), JSON.stringify({ x: 40, y: 40, mini: false }));
 app.setPath('userData', profile);
@@ -120,7 +126,7 @@ app.on('browser-window-created', (_event, win) => win.webContents.on('did-finish
       gif.writeFrame(changed, W, H, { palette, transparent: n > 0, transparentIndex: clear, delay: 1000 / FPS, dispose: 1 });
       before = index;
     }
-    if (process.argv[2]) fs.writeFileSync(path.join(process.argv[2], `gif-${i}.png`), nativeImage.createFromBitmap(swap(frames[20]), { width: W, height: H }).toPNG());
+    if (dir) fs.writeFileSync(path.join(dir, `gif-${i}.png`), nativeImage.createFromBitmap(swap(frames[20]), { width: W, height: H }).toPNG());
   }
   gif.finish();
   fs.writeFileSync(OUT, gif.bytes());
