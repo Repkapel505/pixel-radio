@@ -5,8 +5,8 @@ use std::process::Command;
 use std::time::Duration;
 use tauri::{AppHandle, Emitter};
 
-pub const PAGE: &str = "https://github.com/Repkapel505/pixel-radio/releases/latest";
-const ASK: &str = "https://api.github.com/repos/Repkapel505/pixel-radio/releases/latest";
+pub const PAGE: &str = "https://github.com/Repkapel505/ps1-style-radio/releases/latest";
+const ASK: &str = "https://api.github.com/repos/Repkapel505/ps1-style-radio/releases/latest";
 const DAY: u32 = 24 * 60;
 
 fn numbers(version: &str) -> Option<[u32; 3]> {
@@ -32,7 +32,7 @@ fn fetch(link: &str) -> Option<Vec<u8>> {
     };
     #[cfg(not(windows))]
     let mut curl = Command::new("/usr/bin/curl");
-    let out = curl.args(["-sfL", "--max-time", "15", "--max-filesize", "1000000", "-A", "pixel-radio", "--", link]).output().ok()?;
+    let out = curl.args(["-sfL", "--max-time", "15", "--max-filesize", "1000000", "-A", "ps1-style-radio", "--", link]).output().ok()?;
     out.status.success().then_some(out.stdout)
 }
 

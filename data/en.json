@@ -41,7 +41,7 @@
   "hit.broken": "You broke it.\nHit it a few more times, it might start.",
   "hit.fixed": "It works again.\nNothing beats a good thump.",
   "photoBoth": "Photo taken. It's in your Pictures folder and on the clipboard: {keys} pastes it into a chat.",
-  "photoFile": "The photo is in your Pictures folder, inside Pixel Radio.",
+  "photoFile": "The photo is in your Pictures folder, inside PS1 Style Radio.",
   "photoClipboard": "The photo is on the clipboard. Paste it into a chat.",
   "photoFailed": "The film got exposed. The photo wasn't saved.",
   "guide.music": "Play any track in Spotify or your browser. The radio will pick it up.",
@@ -126,7 +126,7 @@
 
   "trayShow": "Show radio",
   "trayHide": "Hide",
-  "traySilent": "Pixel Radio: dead air",
+  "traySilent": "PS1 Style Radio: dead air",
 
   "look": "Look",
   "language": "Language",

@@ -52,7 +52,7 @@ function draw() {
   $('gamesLine').hidden = mac; // там полный экран и так живёт отдельно
   $('hideInGames').checked = s.hideInGames;
   $('checkUpdates').checked = s.checkUpdates;
-  $('version').textContent = `Pixel Radio ${view.version}`;
+  $('version').textContent = `PS1 Style Radio ${view.version}`;
   $('update').hidden = !view.update;
   $('updateText').textContent = t('newVersion', { version: view.update });
   $('loginLine').hidden = !view.packaged;

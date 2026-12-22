@@ -70,16 +70,16 @@ export function drawPhoto({ frame, image, cover, colors, dark, title, artist, ic
   ctx.fillText(shorten(ctx, artist, width), left, top + 63);
 
   const icon = new OffscreenCanvas(9, 9);
-  const side = icons.length > 9 ? 27 : 45; // много вещей: рисуем мельче, чтобы влезли в ряд
+  const side = icons.length > 8 ? 27 : 45; // много вещей: рисуем мельче и в два ряда, чтобы не наехать на подпись
   icons.forEach((map, i) => {
     const small = icon.getContext('2d');
     small.clearRect(0, 0, 9, 9);
     drawIcon(small, map);
-    ctx.drawImage(icon, left + i * side * 1.2, top + COVER - side, side, side);
+    ctx.drawImage(icon, left + (i % 9) * side * 1.2, top + COVER - side - Math.floor(i / 9) * side * 1.2, side, side);
   });
   ctx.fillStyle = colors['--dim'];
   ctx.textAlign = 'right';
   ctx.textBaseline = 'alphabetic';
-  ctx.fillText('Pixel Radio', SIZE - 36, top + COVER);
+  ctx.fillText('PS1 Style Radio', SIZE - 36, top + COVER);
   return canvas.toDataURL('image/png');
 }

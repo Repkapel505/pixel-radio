@@ -1,4 +1,4 @@
-# Pixel Radio
+# PS1 Style Radio
 
 [Русский](README.ru.md)
 
@@ -11,9 +11,9 @@ It takes its colors from your wallpaper and controls whatever is already playing
 
 ## Install
 
-Download the installer from the [latest release](https://github.com/Repkapel505/pixel-radio/releases/latest).
+Download the installer from the [latest release](https://github.com/Repkapel505/ps1-style-radio/releases/latest).
 
-**Windows 10 and 11.** Download `Pixel-Radio-…-Windows-setup.exe` (about 2 MB) and double-click it. The radio installs itself and puts a shortcut on your desktop.
+**Windows 10 and 11.** Download `PS1-Style-Radio-…-Windows-setup.exe` (about 2 MB) and double-click it. The radio installs itself and puts a shortcut on your desktop.
 Windows will warn about an unknown publisher, because the app isn't signed (certificates cost money). Click "More info", then "Run anyway".
 
 **macOS 14.2 or newer** (moving to the beat needs 14.6)**.** One `.dmg` works on both Apple silicon and Intel. Open it and drag the radio to Applications.
@@ -38,7 +38,7 @@ It will then ask about audio and about controlling Spotify or Music. Without the
 - **Inventory.** You earn items by listening and by playing with the radio. Click one to put it on or take it off.
 - **You can break it.** A quick click on the casing is a hit. Hits leave cracks, and the fifteenth one breaks the radio, each model in its own way. Seven more hits fix it. Your music keeps playing, and a restart makes the radio whole again.
 - **Radio log.** Your last 20 tracks and the week's top. Click a row to copy the name.
-- **Photo.** The camera button takes a picture of your radio with the track, cover and items. It goes to Pictures/Pixel Radio and to the clipboard, ready to paste into a chat.
+- **Photo.** The camera button takes a picture of your radio with the track, cover and items. It goes to Pictures/PS1 Style Radio and to the clipboard, ready to paste into a chat.
 - **Sleep timer.** 15, 30, 60 or 90 minutes. The sound fades during the last minute, then the music pauses.
 - **Night mode.** The radio goes dark, the dial glows and the notes drift more slowly.
 - **Mini mode and tray icon.** Shrink the radio, or hide it next to the clock.

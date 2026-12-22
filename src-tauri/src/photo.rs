@@ -10,7 +10,7 @@ const MAX: usize = 8_000_000;
 fn folder(app: &AppHandle) -> Option<PathBuf> {
     match own_folder() {
         Some(dir) => Some(dir.join("photos")),
-        None => app.path().picture_dir().ok().map(|dir| dir.join("Pixel Radio")),
+        None => app.path().picture_dir().ok().map(|dir| dir.join("PS1 Style Radio")),
     }
 }
 

@@ -209,7 +209,7 @@ fn builder<'a>(app: &'a AppHandle, label: &str, page: &str) -> WebviewWindowBuil
 pub fn open_radio(app: &AppHandle, place: &Place) -> tauri::Result<()> {
     let own = size(place.mini);
     let window = builder(app, "main", "index.html")
-        .title("Pixel Radio")
+        .title("PS1 Style Radio")
         .inner_size(own.width, own.height)
         .decorations(false)
         .transparent(true)
