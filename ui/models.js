@@ -77,7 +77,7 @@ function createKit(mat, root) {
       return spring;
     },
     // Вещи за дела с радио. Для каждой: где она на этом корпусе
-    gear({ patch, windup, polaroid, googly, hammer }) {
+    gear({ patch, windup, polaroid, googly, hammer, dice, record, headset }) {
       const group = ([x, y, z], turn = 0) => {
         const g = new THREE.Group();
         g.position.set(x, y, z);
@@ -106,7 +106,52 @@ function createKit(mat, root) {
         pupil.userData.x = x;
         return pupil;
       });
-      return { key, pupils, gear: { patch: [plaster], windup: [key], polaroid: [card], hammer: [tool], googly: [face] } };
+      // Кубик: точки только на трёх гранях, которые видно чаще всего, и напротив них
+      const die = group(dice, 0.2);
+      const size = dice[3] ?? 0.28;
+      add(box(size, size, size), mat.paper, 0, 0, 0, die);
+      const pip = box(size * 0.24, size * 0.24, size * 0.24);
+      const [near, far] = [size * 0.27, size * 0.42];
+      for (const side of [-1, 1]) {
+        for (const [x, y] of [[-near, near], [0, 0], [near, -near]]) add(pip, mat.black, x, y, side * far, die);
+        for (const at of [-near, near]) add(pip, mat.black, side * far, at, at, die);
+        add(pip, mat.black, 0, side * far, 0, die);
+      }
+      // Пластинка торчит из прорези в правом боку. Бумажная метка нужна, чтобы было видно вращение
+      const disc = group(record);
+      const r = record[3];
+      add(facing(new THREE.CylinderGeometry(r, r, 0.05, 14)), mat.vinyl, 0, 0, 0, disc);
+      add(facing(new THREE.CylinderGeometry(r * 0.4, r * 0.4, 0.08, 9)), mat.red, 0, 0, 0, disc);
+      for (const turn of [0, Math.PI]) {
+        const shine = add(box(0.03, r * 0.4, 0.07), mat.metal, Math.sin(turn) * r * 0.7, Math.cos(turn) * r * 0.7, 0, disc);
+        shine.rotation.z = -turn;
+      }
+      const phones = this.headset(headset);
+      const own = { patch: [plaster], windup: [key], polaroid: [card], hammer: [tool], googly: [face], dice: [die], record: [disc], headphones: [phones] };
+      return { key, pupils, die, disc, phones, gear: own };
+    },
+    // Наушники с микрофоном. top: высота прямой дужки, arch: [центр, высота] круглой. mic: наушники уже есть, нужен один микрофон
+    headset({ x, y, z, r = 0.3, top, arch, mic }) {
+      const set = new THREE.Group();
+      set.position.z = z;
+      root.add(set);
+      if (!mic) {
+        for (const side of [-1, 1]) {
+          add(new THREE.CylinderGeometry(r, r, 0.14, 9).rotateZ(Math.PI / 2), mat.red, side * x, y, 0, set);
+          add(new THREE.CylinderGeometry(r * 0.6, r * 0.6, 0.2, 9).rotateZ(Math.PI / 2), mat.vinyl, side * x, y, 0, set);
+          const high = top ?? arch[0];
+          if (high > y) add(box(0.06, high - y, 0.06), mat.vinyl, side * x, (high + y) / 2, 0, set);
+        }
+        if (arch) add(new THREE.TorusGeometry(x, 0.04, 4, 12, Math.PI).scale(1, arch[1] / x, 1), mat.vinyl, 0, arch[0], 0, set);
+        else add(box(x * 2 + 0.06, 0.06, 0.06), mat.vinyl, 0, top, 0, set);
+      }
+      // Микрофон на ножке: от левого уха вперёд и к середине
+      const front = 0.62 - z;
+      add(box(0.05, 0.05, front), mat.metal, -x, y - r * 0.8, front / 2, set);
+      const arm = add(box(0.5, 0.05, 0.05), mat.metal, -x + 0.23, y - r * 0.8 - 0.06, front, set);
+      arm.rotation.z = -0.25;
+      add(new THREE.IcosahedronGeometry(0.1, 0), mat.vinyl, -x + 0.5, y - r * 0.8 - 0.13, front, set);
+      return set;
     },
     stickers(bolt, skull) {
       const plane = (material, size, x, y, z) => add(new THREE.PlaneGeometry(size, size), material, x, y, z);
@@ -140,7 +185,7 @@ const BUILDERS = {
     return {
       cones, dial, volume, tuner, pop: 0.6, droop: 0,
       ...kit.antenna(0.78, 0.042, mat.metal, 1.38, 0.8, -0.32, -0.2),
-      ...kit.gear({ patch: [-0.42, 0.27, 0.41], windup: [-1.5, 0.45, 0], polaroid: [0.78, 1.02, 0.12], googly: [0, 1.33, 0.02], hammer: [-0.72, 0.86, 0.18] }),
+      ...kit.gear({ patch: [-0.42, 0.27, 0.41], windup: [-1.5, 0.45, 0], polaroid: [0.78, 1.02, 0.12], googly: [0, 1.33, 0.02], hammer: [-0.72, 0.86, 0.18], dice: [1.24, 0.96, 0.2], record: [1.5, -0.35, -0.32, 0.44], headset: { x: 1.62, y: -0.25, z: 0.035, r: 0.3, top: 0.88 } }),
       stickers: kit.stickers({ size: 0.32, x: 0, y: -0.64, z: 0.41 }, { size: 0.62, x: 1.51, y: -0.1 }),
     };
   },
@@ -167,7 +212,7 @@ const BUILDERS = {
     return {
       cones, dial, volume, tuner, pop: 0.75, droop: 0.1,
       ...kit.antenna(0.9, 0.04, mat.metal, 1.05, 0.75, -0.35, -0.3),
-      ...kit.gear({ patch: [-0.5, -0.72, 0.46], windup: [-1.3, -0.25, 0], polaroid: [-1.12, 0.32, 0.48], googly: [0, 1.2, 0.48], hammer: [-0.66, 1.02, 0] }),
+      ...kit.gear({ patch: [-0.5, -0.72, 0.46], windup: [-1.3, -0.25, 0], polaroid: [-1.12, 0.32, 0.48], googly: [0, 1.2, 0.48], hammer: [-0.66, 1.02, 0], dice: [0.42, 1.3, -0.04], record: [1.3, -0.45, -0.38, 0.42], headset: { x: 1.42, y: 0.36, z: 0.2, r: 0.27, arch: [0.24, 1.1] } }),
       stickers: kit.stickers({ size: 0.28, x: 0.52, y: -0.68, z: 0.46 }, { size: 0.62, x: 1.31, y: -0.32 }),
     };
   },
@@ -189,7 +234,7 @@ const BUILDERS = {
     return {
       cones, dial, volume, tuner, droop: 2,
       ...kit.antenna(0.62, 0.085, mat.dark, 0.46, 1.1, 0, -0.06),
-      ...kit.gear({ patch: [-0.5, -0.28, 0.32], windup: [-0.75, -0.55, 0], polaroid: [0.76, 0.3, 0.33], googly: [-0.3, 1.16, 0.22], hammer: [-0.6, 1.0, -0.12] }),
+      ...kit.gear({ patch: [-0.5, -0.28, 0.32], windup: [-0.75, -0.55, 0], polaroid: [0.76, 0.3, 0.33], googly: [-0.3, 1.16, 0.22], hammer: [-0.6, 1.0, -0.12], dice: [0.12, 1.09, 0.08, 0.24], record: [0.75, -0.55, -0.23, 0.36], headset: { x: 0.93, y: -0.1, z: -0.27, r: 0.2, top: 1.02 } }),
       stickers: kit.stickers({ size: 0.24, x: 0.5, y: -0.28, z: 0.32 }, { size: 0.5, x: 0.76, y: -0.35 }),
     };
   },
@@ -217,7 +262,7 @@ const BUILDERS = {
     return {
       cones, dial, volume, tuner, screen: true, droop: 0.15, second, // больше нельзя: правый рожок ляжет за полароид
       ...kit.antenna(0.95, 0.042, mat.metal, 0.05, 1.08, 0, -0.72),
-      ...kit.gear({ patch: [-1.22, 0.82, 0.56], windup: [-1.35, 0.1, 0.1], polaroid: [0.95, 1.2, 0.2], googly: [-0.4, 0.96, 0.5], hammer: [-1.05, 1.02, 0] }),
+      ...kit.gear({ patch: [-1.22, 0.82, 0.56], windup: [-1.35, 0.1, 0.1], polaroid: [0.95, 1.2, 0.2], googly: [-0.4, 0.96, 0.5], hammer: [-1.05, 1.02, 0], dice: [0.47, 1.12, 0.1], record: [1.35, -0.45, -0.17, 0.42], headset: { x: 1.47, y: -0.5, z: 0.32, r: 0.27, top: 1.03 } }),
       stickers: kit.stickers({ size: 0.22, x: 0.57, y: -0.7, z: 0.46 }, { size: 0.5, x: 1.36, y: 0.1 }),
     };
   },
@@ -258,7 +303,7 @@ const BUILDERS = {
     return {
       cones, dial, volume, tuner, droop: 0.4, ribbon,
       ...mast,
-      ...kit.gear({ patch: [-0.5, -1, 0.26], windup: [-0.71, -0.55, 0], polaroid: [-0.6, 0.72, 0.28], googly: [0, 1.32, 0.08], hammer: [-0.45, 0.82, 0.15] }),
+      ...kit.gear({ patch: [-0.5, -1, 0.26], windup: [-0.71, -0.55, 0], polaroid: [-0.6, 0.72, 0.28], googly: [0, 1.32, 0.08], hammer: [-0.45, 0.82, 0.15], dice: [0.12, 0.88, 0.06, 0.24], record: [0.71, -0.78, -0.17, 0.36], headset: { x: 1.32, y: 0, z: 0.1, mic: true } }),
       stickers: kit.stickers({ size: 0.24, x: 0, y: -0.86, z: 0.26 }, { size: 0.42, x: 0.72, y: -0.72 }),
     };
   },

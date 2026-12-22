@@ -1,6 +1,6 @@
 [package]
 name = "ps1-style-radio"
-version = "0.4.2"
+version = "0.5.0"
 description = "A PS1-style radio for your desktop that matches your wallpaper"
 authors = ["repkapel505"]
 license = "MIT"

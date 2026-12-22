@@ -96,7 +96,7 @@ svg { width: 18px; height: 18px; fill: currentColor; shape-rendering: crispEdges
 /* Инвентарь: два ряда предметов и описание под ними */
 .bag { margin: 6px 6px 0; overflow: hidden; }
 .bag[hidden], .text[hidden] { display: none; }
-#items { display: grid; grid-template-columns: repeat(9, 1fr); gap: 1px 2px; }
+#items { display: grid; grid-template-columns: repeat(10, 1fr); gap: 1px 2px; }
 .item { min-width: 0; height: 22px; border: 2px solid; border-color: var(--dark-edge) var(--light-edge) var(--light-edge) var(--dark-edge); background: var(--deep); }
 .item[aria-pressed='true'] { border-color: var(--accent); background: var(--light-edge); }
 .item canvas { display: block; width: 18px; height: 18px; margin: auto; image-rendering: pixelated; }
@@ -124,7 +124,7 @@ svg { width: 18px; height: 18px; fill: currentColor; shape-rendering: crispEdges
 .signal .panel::after { opacity: .75; }
 
 /* Шкала из 20 делений по 5% */
-.loud { --cell: 12px; display: flex; align-items: center; gap: 8px; padding: 4px 6px 0; }
+.loud { --cell: 8px; display: flex; align-items: center; gap: 6px; padding: 4px 6px 0; }
 #mute { width: 30px; height: 28px; }
 #mute[aria-pressed='true'] .waves { display: none; }
 .track { display: flex; align-items: center; width: calc(var(--cell) * 20); height: 28px; cursor: pointer; touch-action: none; }
@@ -137,6 +137,10 @@ svg { width: 18px; height: 18px; fill: currentColor; shape-rendering: crispEdges
 }
 .track[aria-disabled='true'] { opacity: .35; cursor: default; }
 #percent { flex: 1; text-align: right; color: var(--dim); }
+/* Плеер молчит о режимах: место держим, чтобы шкала не прыгала */
+#shuffle, #repeat { width: 28px; height: 28px; }
+:is(#shuffle, #repeat)[hidden] { display: block; visibility: hidden; }
+#repeat:not(.one) .one { display: none; }
 
 .controls { display: flex; align-items: center; gap: 6px; padding: 0 6px; }
 .gap { flex: 1; }
@@ -165,6 +169,6 @@ svg { width: 18px; height: 18px; fill: currentColor; shape-rendering: crispEdges
 .mini .panel { inset: 56px 4px 4px; grid-template: 26px 132px 1fr / 48px 1fr; }
 .mini .bar, .mini .stage { grid-column: 1 / -1; }
 .mini .bar button { width: 24px; height: 26px; }
-.mini #gear, .mini #bagButton, .mini #journalButton, .mini #photo, .mini #sleep, .mini .bag, .mini .text, .mini #mute, .mini #percent, .mini .slot, .mini .gap, .mini [data-command='prev'], .mini [data-command='next'] { display: none; }
+.mini #gear, .mini #bagButton, .mini #journalButton, .mini #photo, .mini #sleep, .mini .bag, .mini .text, .mini #mute, .mini #percent, .mini #shuffle, .mini #repeat, .mini .slot, .mini .gap, .mini [data-command='prev'], .mini [data-command='next'] { display: none; }
 .mini .controls { grid-area: 3 / 1; }
 .mini .loud { --cell: 7px; grid-area: 3 / 2; padding: 0; }

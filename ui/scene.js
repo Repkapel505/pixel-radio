@@ -141,6 +141,7 @@ export function createScene(canvas, getNotePause, items, onAct, isCalm) {
     red: lit({ color: '#d8341f' }),
     black: lit({ color: '#101416' }),
     brass: lit({ color: '#e0b040' }),
+    vinyl: lit({ color: '#1b2023' }),
     tapeBrown: lit({ color: '#6b3f22' }),
     smoke: lit({ color: '#8b9294' }),
   };
@@ -324,12 +325,7 @@ export function createScene(canvas, getNotePause, items, onAct, isCalm) {
       }
     }
 
-    fill(tex.dial, palette.accent);
-    ({ ctx } = tex.dial);
-    ctx.fillStyle = palette.bodyDark;
-    for (let x = 3; x < 96; x += 6) ctx.fillRect(x, x % 4 === 1 ? 5 : 8, 1, 9);
-    ctx.fillRect(0, 13, 96, 1);
-
+    drawDial(palette);
     drawTape();
     for (const { texture } of Object.values(tex)) texture.needsUpdate = true;
     mat.metal.color.set(palette.metal);
@@ -344,6 +340,29 @@ export function createScene(canvas, getNotePause, items, onAct, isCalm) {
     for (const [id, meshes] of Object.entries(model.stickers)) for (const mesh of meshes) mesh.visible = worn.has(id);
     rim.color.set(palette.accent);
     lamp.color.set(palette.accent);
+  }
+
+  // Шкала. Говорит диджей: вместо делений ON AIR. Один трек на повторе: справа горит единица
+  const ON_AIR = ['###.#..#...###.#.###', '#.#.##.#...#.#.#.#.#', '#.#.#.##...###.#.##.', '#.#.#..#...#.#.#.#.#', '###.#..#...#.#.#.#.#'];
+  let label = '';
+  function drawDial(palette) {
+    const { ctx } = tex.dial;
+    fill(tex.dial, label === 'ON AIR' ? '#d8341f' : palette.accent);
+    if (label === 'ON AIR') {
+      // Буквы кубиками 2 на 2: шрифт в маленьком окне слипался
+      ctx.fillStyle = '#f4f4ec';
+      ON_AIR.forEach((row, y) => [...row].forEach((dot, x) => { if (dot === '#') ctx.fillRect(28 + x * 2, 2 + y * 2, 2, 2); }));
+    } else {
+      ctx.fillStyle = palette.bodyDark;
+      for (let x = 3; x < 96; x += 6) ctx.fillRect(x, x % 4 === 1 ? 5 : 8, 1, 9);
+      ctx.fillRect(0, 13, 96, 1);
+      if (label) {
+        ctx.fillRect(80, 0, 16, 14);
+        ctx.fillStyle = '#f4f4ec'; // единица кубиками: буква шрифта на такой шкале превращалась в точку
+        for (const [x, y, w, h] of [[84, 4, 3, 2], [87, 2, 4, 8], [84, 10, 10, 2]]) ctx.fillRect(x, y, w, h);
+      }
+    }
+    tex.dial.texture.needsUpdate = true;
   }
 
   // На кассете наклейка: обложка трека, а если её нет, сами обои
@@ -387,6 +406,8 @@ export function createScene(canvas, getNotePause, items, onAct, isCalm) {
   const stem = box(0.06, 0.62, 0.06);
   const flag = box(0.26, 0.09, 0.06);
   const beam = box(0.58, 0.11, 0.06);
+  const bar = box(0.36, 0.08, 0.06);
+  const slash = box(0.44, 0.08, 0.06);
   const notes = [];
   let sinceNote = 0;
 
@@ -404,11 +425,31 @@ export function createScene(canvas, getNotePause, items, onAct, isCalm) {
     const cone = model.cones[Math.floor(Math.random() * model.cones.length)];
     note.position.copy(cone.getWorldPosition(new THREE.Vector3()));
     const drift = -note.position.x * 0.1 + (Math.random() - 0.5) * 0.25;
-    notes.push({ note, age: 0, drift, phase: Math.random() * 6 });
+    // Список на повторе: нота долетает до середины пути и возвращается, как бумеранг
+    const home = repeat === 'list' ? note.position.clone() : null;
+    notes.push({ note, age: 0, drift, phase: Math.random() * 6, home });
     note.scale.setScalar(0.01);
     scene.add(note);
   }
 
+  // На паузе радио спит: вместо нот вылетают Z
+  let asleep = 0;
+  let sinceSnore = 0;
+  function snore(dt, sleeping) {
+    asleep = sleeping ? asleep + dt : 0;
+    sinceSnore += dt;
+    if (asleep < 6 || sinceSnore < 2.6) return;
+    sinceSnore = 0;
+    const note = new THREE.Group();
+    for (const y of [-0.17, 0.17]) add(bar, mat.note, 0, y, 0, note);
+    add(slash, mat.note, 0, 0, 0, note).rotation.z = 0.75;
+    note.position.copy(model.cones[0].getWorldPosition(new THREE.Vector3()));
+    notes.push({ note, age: 0, drift: 0.15 - note.position.x * 0.1, phase: 0, home: null, snore: true });
+    note.scale.setScalar(0.01);
+    scene.add(note);
+  }
+
+  let repeat = null;
   function moveNotes(dt, playing, hit, night) {
     const pace = 1 - night * 0.45; // ночью ноты плывут медленнее
     // Нота готова через min секунд и ждёт удара баса. Нет ударов (эмбиент): вылетит сама к max
@@ -427,10 +468,13 @@ export function createScene(canvas, getNotePause, items, onAct, isCalm) {
         notes.splice(i, 1);
         continue;
       }
-      n.note.position.y += dt * pace * 0.68;
-      n.note.position.z += dt * pace * Math.max(0, 0.9 - n.age);
-      n.note.position.x += dt * pace * (n.drift + Math.cos(n.age * 2.6 + n.phase) * 0.35);
-      n.note.rotation.y = Math.sin(n.age * 2 + n.phase) * 0.8;
+      if (n.home && life > 0.5) n.note.position.lerp(n.home, 1 - Math.exp(-dt * pace * 2.6));
+      else {
+        n.note.position.y += dt * pace * 0.68;
+        n.note.position.z += dt * pace * Math.max(0, 0.9 - n.age);
+        n.note.position.x += dt * pace * (n.drift + Math.cos(n.age * 2.6 + n.phase) * 0.35);
+      }
+      n.note.rotation.y = Math.sin(n.age * 2 + n.phase) * (n.snore ? 0.3 : 0.8);
       n.note.rotation.z = Math.sin(n.age * 2.6 + n.phase) * 0.2;
       n.note.scale.setScalar(Math.min(1, n.age * 4, (1 - life) * 6) * 0.95);
     }
@@ -538,7 +582,21 @@ export function createScene(canvas, getNotePause, items, onAct, isCalm) {
         spin.x += (REST.x - spin.x) * ease;
       }
     }
-    radio.rotation.set(spin.x, spin.y, 0);
+    // Бросок: полный оборот, быстро в начале и мягко в конце
+    rolling = Math.max(0, rolling - dt / 1.1);
+    const thrown = 1 - rolling ** 3;
+    radio.rotation.set(spin.x, spin.y + thrown * Math.PI * 2, 0);
+    for (const axis of ['x', 'y']) model.die.rotation[axis] = (dieAt[axis] - rolling ** 3 * 5) * Math.PI / 2;
+  }
+
+  // Новый трек в режиме «вразброс»: радио бросает само себя, как кубик
+  let rolling = 0;
+  const dieAt = { x: 0, y: 0 };
+  function roll() {
+    if (spin.held || rolling > 0 || damage.of(modelName).broken) return;
+    rolling = 1;
+    dieAt.x = Math.floor(Math.random() * 4);
+    dieAt.y = Math.floor(Math.random() * 4);
   }
 
   // ---------- Кадр ----------
@@ -549,6 +607,8 @@ export function createScene(canvas, getNotePause, items, onAct, isCalm) {
   let tilt = 0;
   let night = null;
   let noisy = false;
+  let keyAt = 0;
+  let discAt = 0;
   let red = 0;
   let wreck = 0; // 0 целое, 1 развалилось: детали едут на места плавно
   let wreckOf = '';
@@ -569,8 +629,15 @@ export function createScene(canvas, getNotePause, items, onAct, isCalm) {
       if (!awake) return;
       const dt = Math.min(0.1, (now - previous) / 1000);
       previous = now;
-      const { playing, progress, volume, bass, mid, high, hit, noise, dark, signal } = getStatus(dt);
+      const { playing, progress, volume, bass, mid, high, hit, noise, dark, signal, shuffle, dj, sleeping, ...status } = getStatus(dt);
       const time = now / 1000;
+      repeat = status.repeat;
+      const lively = playing && noise === 0 && !isCalm(); // спокойный режим без рывков
+      const nextLabel = dj ? 'ON AIR' : repeat === 'track' ? '1' : '';
+      if (nextLabel !== label && look.palette) {
+        label = nextLabel;
+        drawDial(look.palette);
+      }
       turn(dt, time);
       // Темнеет плавно, но при запуске сразу
       night = night === null ? Number(dark) : night + (Number(dark) - night) * Math.min(1, dt);
@@ -585,10 +652,15 @@ export function createScene(canvas, getNotePause, items, onAct, isCalm) {
       wreckOf = modelName;
       wreck += (Number(broken) - wreck) * Math.min(1, dt * 9);
       moveBits(dt, broken);
-      moveNotes(dt, playing && noise === 0 && !broken, hit, night);
+      moveNotes(dt, playing && noise === 0 && !broken && !dj, hit, night);
+      snore(dt, sleeping && !broken);
+      // Диджей говорит: динамики шевелятся, как губы
+      const voice = dj && playing ? Math.abs(Math.sin(time * 11) * Math.sin(time * 3.7)) * 0.8 : 0;
+      const push = Math.max(bass, voice);
+      model.phones.visible = dj || look.worn.has('headphones');
       for (const cone of model.cones) {
-        cone.scale.setScalar(1 + bass * 0.09 + mid * 0.03); // больше нельзя: мембрана закроет ободок
-        cone.position.z = cone.userData.z + bass * 0.07 + wreck * (model.pop ?? 0) * (1 + Math.sin(time * 5) * 0.08);
+        cone.scale.setScalar(1 + push * 0.09 + mid * 0.03); // больше нельзя: мембрана закроет ободок
+        cone.position.z = cone.userData.z + push * 0.07 + wreck * (model.pop ?? 0) * (1 + Math.sin(time * 5) * 0.08);
         cone.rotation.x = wreck * (model.pop ?? 0) * 0.7;
       }
       model.springs.forEach((spring, i) => {
@@ -609,9 +681,14 @@ export function createScene(canvas, getNotePause, items, onAct, isCalm) {
       radio.rotation.z = tilt + (Math.random() - 0.5) * noise * 0.09 - wreck * 0.09;
       flinch *= Math.exp(-dt * 7);
       radio.position.x = (Math.random() - 0.5) * noise * 0.06 + Math.sin(time * 45) * flinch * 0.07;
+      // Один трек на повторе: иногда радио заедает, как пластинку
+      if (lively && repeat === 'track' && time % 6 < 0.6 && Math.floor(time * 9) % 2) radio.rotation.y -= 0.13;
       behind = Math.cos(spin.y) < -0.6 ? behind + dt : 0;
       if (behind >= STARE && behind - dt < STARE) onAct('stares');
-      model.key.rotation.x = time * (playing ? 1.6 : 0.3);
+      keyAt += dt * (!playing ? 0.3 : repeat === 'list' ? 6 : 1.6);
+      model.key.rotation.x = keyAt;
+      if (playing) discAt -= dt * 3.4;
+      model.disc.rotation.z = discAt;
       for (const pupil of model.pupils) {
         pupil.position.x = pupil.userData.x + Math.sin(time * 1.3) * 0.045 + flinch * Math.sin(time * 40) * 0.04;
         pupil.position.y = -0.03 + Math.cos(time * 1.9) * 0.03 + bass * 0.06;
@@ -622,6 +699,7 @@ export function createScene(canvas, getNotePause, items, onAct, isCalm) {
       model.tips.forEach((tip, i) => tip.scale.setScalar(look.worn.has('firefly') ? 1.7 + Math.sin(time * 2.4 + i * 2) * 0.4 : 1));
       if (red > 0.02) mat.dial.color.lerp(RED, red);
       if (broken) mat.dial.color.setScalar(0.25);
+      else if (dj) mat.dial.color.setScalar(isCalm() || time % 1 < 0.65 ? 1 : 0.55);
       // Разбитый телевизор изредка пытается ожить. В спокойном режиме не мерцает
       const snow = noise > 0 || (broken && model.screen && !isCalm() && time % 3 < 0.35);
       if (snow) drawNoise();
@@ -633,11 +711,13 @@ export function createScene(canvas, getNotePause, items, onAct, isCalm) {
       volumeAt += (volume - volumeAt) * Math.min(1, dt * 12);
       model.volume.rotation.y = (0.5 - volumeAt) * 4.8;
       if (noise > 0.2) needleAt += (Math.random() - needleAt) * 0.35; // стрелка ищет волну
+      else if (lively && shuffle && time % 2.8 < 0.45) needleAt += (Math.floor(time / 2.8) * 0.618 % 1 - needleAt) * 0.4; // вразброс: стрелка скачет
       else needleAt += (progress - needleAt) * Math.min(1, dt * 4);
+      model.dial.needle.visible = !dj;
       model.dial.needle.position.x = model.dial.from + needleAt * model.dial.width;
       model.tuner.rotation.y = -needleAt * 5;
       renderer.render(scene, camera);
-      const calm = !playing && noise === 0 && !signal && notes.length === 0 && bits.length === 0 && !broken && !spin.held && spin.idle > 4;
+      const calm = !playing && noise === 0 && !signal && notes.every((n) => n.snore) && rolling === 0 && bits.length === 0 && !broken && !spin.held && spin.idle > 4;
       plan(calm ? CALM_FPS : FPS);
     };
     wake();
@@ -661,5 +741,5 @@ export function createScene(canvas, getNotePause, items, onAct, isCalm) {
     return copy;
   }
 
-  return { change, run, grab, overKnob, poke, resize, setVisible, shoot };
+  return { change, run, grab, overKnob, poke, roll, resize, setVisible, shoot };
 }

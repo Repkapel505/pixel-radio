@@ -35,6 +35,7 @@ It will then ask about audio and about controlling Spotify or Music. Without the
 - **Moves to the beat.** Bass pushes the speakers, vocals and guitars light up the dial, cymbals shake the antenna, and notes fly out on the beat.
 - **Track changes.** The air fills with static, the needle hunts for the signal, and then the cover appears on the cassette.
 - **Five models.** Boombox, tube radio, walkie-talkie, television and cassette player. The radio picks one to match your wallpaper, or you can choose.
+- **Spotify modes.** Shuffle and repeat buttons sit next to the volume. On shuffle the needle jumps around and the radio rolls itself like a die on every new track. On repeat the notes come back like a boomerang. On repeat one the radio gets stuck like a record. When the Spotify DJ talks, it puts on headphones and goes ON AIR. Paused, it snores. Browsers don't report these modes, so the buttons are hidden there.
 - **Inventory.** You earn items by listening and by playing with the radio. Click one to put it on or take it off.
 - **You can break it.** A quick click on the casing is a hit. Hits leave cracks, and the fifteenth one breaks the radio, each model in its own way. Seven more hits fix it. Your music keeps playing, and a restart makes the radio whole again.
 - **Radio log.** Your last 20 tracks and the week's top. Click a row to copy the name.

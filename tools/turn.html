@@ -11,7 +11,7 @@ const c = document.getElementById('c'); const s = createScene(c, () => [99, 999]
 const palette = { body: '#3d5f66', bodyDark: '#101c20', metal: '#9aa5a5', accent: '#6fc3d0', ink: '#ffffff', wear: 0.5, mood: 'player' };
 const art = new OffscreenCanvas(64, 64); { const g = art.getContext('2d'); g.fillStyle = '#e8e8ee'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#3aa6d8'; g.fillRect(18, 18, 14, 12); g.fillStyle = '#c33'; g.fillRect(6, 6, 6, 6); g.fillStyle = '#222'; g.fillRect(48, 4, 10, 56); }
 s.change({ palette, cover: art, model: q.get('model'), worn: new Set(q.get('worn') === 'all' ? items.map((i) => i.id) : (q.get('worn') || '').split(',')) });
-s.run(() => ({ playing: false, progress: 0.4, volume: 0.3, bass: Number(q.get('bass') || 0), mid: 0, high: 0, hit: false, noise: 0, dark: false, signal: false }));
+s.run(() => ({ playing: false, progress: 0.4, volume: 0.3, bass: Number(q.get('bass') || 0), mid: 0, high: 0, hit: false, noise: 0, dark: false, signal: false, shuffle: q.has('shuffle'), repeat: q.get('repeat'), dj: q.has('dj'), sleeping: false }));
 if (q.get('broken')) { for (let i = 0; i < 5; i++) step(); for (let i = 0; i < 15; i++) s.poke(mini ? 104 : 180, mini ? 150 : 250); for (let i = 0; i < 60; i++) step(33); }
 s.grab.start(); s.grab.move(0, Number(q.get('tilt') || 0) / 0.012);
 const [w, h] = [c.width, c.height]; const Z = mini ? 3 : 2; const crop = mini ? [104, 120, 0] : [180, 215, 0]; const cols = 6;

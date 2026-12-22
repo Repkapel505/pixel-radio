@@ -97,7 +97,8 @@ function watchTrack(session) {
   const first = lastTrack === null;
   lastTrack = track;
   showCover();
-  if (first || hidden || settings.calm) return;
+  if (first || hidden || settings.calm || session.dj) return; // диджея помехами не перебиваем
+  if (modesOf(session).shuffle) scene.roll();
   if (settings.signalOnceIn > 0 && Math.random() * settings.signalOnceIn < 1) catchSignal();
   else if (!air.strange()) air.start();
 }
@@ -152,8 +153,41 @@ function render() {
   for (const key of document.querySelectorAll('[data-command]')) key.disabled = !session;
   const source = session ? (isSpotify(session) ? 'spotify' : 'browser') : picked;
   showVolume(session);
+  showModes(session);
   for (const id of ['spotify', 'browser']) $(id).setAttribute('aria-pressed', String(source === id));
 }
+
+// ---------- Вразброс и повтор ----------
+let asked = null; // что нажали мы: { id, at, shuffle?, repeat? }. Плеер подтверждает с задержкой
+function modesOf(session) {
+  const { shuffle = null, repeat = null } = session ?? {};
+  const ours = asked && asked.id === session?.id && Date.now() - asked.at < 2000 ? asked : {};
+  return { shuffle: shuffle === null ? null : ours.shuffle ?? shuffle, repeat: repeat === null ? null : ours.repeat ?? repeat };
+}
+function showModes(session) {
+  const { shuffle, repeat } = modesOf(session);
+  $('shuffle').hidden = shuffle === null; // браузер о режимах молчит, и кнопки там врали бы
+  $('repeat').hidden = repeat === null;
+  $('shuffle').setAttribute('aria-pressed', String(shuffle === true));
+  $('shuffle').title = shuffle ? t('shuffleOn') : t('shuffleOff');
+  $('repeat').setAttribute('aria-pressed', String(repeat !== null && repeat !== 'off'));
+  $('repeat').classList.toggle('one', repeat === 'track');
+  $('repeat').title = repeat === 'track' ? t('repeatTrack') : repeat === 'list' ? t('repeatList') : t('repeatOff');
+}
+function askMode(name, value) {
+  const session = current();
+  const { shuffle, repeat } = modesOf(session);
+  asked = { shuffle, repeat, [name]: value, id: session.id, at: Date.now() };
+  showModes(session);
+  radio.command(`${name}:${value === true ? 'on' : value === false ? 'off' : value}`, session.id);
+  setTimeout(render, 2100); // плеер мог отказать: показываем, как есть на самом деле
+}
+$('shuffle').onclick = () => askMode('shuffle', !modesOf(current()).shuffle);
+$('repeat').onclick = () => {
+  // Spotify на маке повторять один трек по просьбе программ не умеет
+  const steps = mac && isSpotify(current()) ? ['off', 'list'] : ['off', 'list', 'track'];
+  askMode('repeat', steps[(steps.indexOf(modesOf(current()).repeat) + 1) % steps.length]);
+};
 
 // ---------- Громкость источника ----------
 const SEND_EVERY_MS = 150;
@@ -423,7 +457,7 @@ scene.run((dt) => {
   drawSnow(noise);
   // Своё шипение за музыку не считаем
   const moves = beat(playing && noise === 0 ? listen() : null, dt);
-  return { noise, dark, signal: air.strange(), playing, progress: progress(session), volume: volumeOf(session) ?? 0, ...moves };
+  return { noise, dark, signal: air.strange(), playing, progress: progress(session), volume: volumeOf(session) ?? 0, dj: Boolean(playing && session.dj), sleeping: Boolean(session && !playing), ...modesOf(session), ...moves };
 });
 
 scene.setVisible(!hidden);

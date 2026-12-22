@@ -1,5 +1,5 @@
 //! macOS: спрашиваем Spotify и Music через osascript. Плееры не запускаем, говорим только с открытыми.
-use super::{image_url, Command, Session};
+use super::{image_url, is_dj, Command, Repeat, Session};
 use crate::app;
 use serde::Deserialize;
 use std::collections::HashMap;
@@ -27,6 +27,19 @@ struct Found {
     duration: f64,
     volume: f64,
     cover: Option<String>,
+    shuffle: Option<bool>,
+    repeat: Option<String>,
+    #[serde(default)]
+    album: String,
+    number: Option<i32>,
+}
+
+fn repeat_of(name: &str) -> Repeat {
+    match name {
+        "track" => Repeat::Track,
+        "list" => Repeat::List,
+        _ => Repeat::Off,
+    }
 }
 
 // curl есть в каждой macOS, поэтому своя библиотека для одной картинки не нужна
@@ -42,6 +55,8 @@ fn perform(command: Command) {
         Command::Next(id) => ("next".to_string(), id),
         Command::Prev(id) => ("prev".to_string(), id),
         Command::Volume(id, level) => (format!("volume:{level:.2}"), id),
+        Command::Shuffle(id, on) => (format!("shuffle:{}", if *on { "on" } else { "off" }), id),
+        Command::Repeat(id, mode) => (format!("repeat:{}", match mode { Repeat::Off => "off", Repeat::List => "list", Repeat::Track => "track" }), id),
     };
     osascript(COMMAND, &[&name, id]);
 }
@@ -56,7 +71,19 @@ pub fn run(app: AppHandle, inbox: Receiver<Command>) {
                 .into_iter()
                 .map(|f| {
                     links.push((f.id.clone(), f.cover.unwrap_or_default()));
-                    Session { id: f.id, title: f.title, artist: f.artist, playing: f.playing, position: f.position, duration: f.duration, volume: f.volume, updated: now }
+                    Session {
+                        dj: is_dj(&f.id, &f.album, f.number.unwrap_or(-1)),
+                        shuffle: f.shuffle,
+                        repeat: f.repeat.as_deref().map(repeat_of),
+                        id: f.id,
+                        title: f.title,
+                        artist: f.artist,
+                        playing: f.playing,
+                        position: f.position,
+                        duration: f.duration,
+                        volume: f.volume,
+                        updated: now,
+                    }
                 })
                 .collect();
             app::on_sessions(&app, sessions);

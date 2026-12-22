@@ -18,6 +18,23 @@ pub struct Session {
     pub duration: f64,
     pub volume: f64, // -1, если приложения нет в микшере
     pub updated: i64,
+    pub shuffle: Option<bool>,          // None: плеер о режиме не рассказывает, как браузер
+    pub repeat: Option<Repeat>,
+    pub dj: bool,                       // сейчас говорит диджей Spotify
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Repeat {
+    Off,
+    List,
+    Track,
+}
+
+/// Отдельной пометки у диджея нет. Но пока он говорит, «альбом» называется DJ, а номера у «трека» нет.
+/// На имя (DJ X) не смотрим: голоса у диджея разные
+pub fn is_dj(id: &str, album: &str, number: i32) -> bool {
+    id.to_lowercase().contains("spotify") && album == "DJ" && number == 0
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -27,6 +44,8 @@ pub enum Command {
     Next(String),
     Prev(String),
     Volume(String, f64),
+    Shuffle(String, bool),
+    Repeat(String, Repeat),
 }
 
 /// Отдельный поток: опрашивает плееры и выполняет команды
@@ -74,4 +93,18 @@ pub fn image_url(bytes: &[u8]) -> Option<String> {
         _ => return None,
     };
     Some(format!("data:image/{kind};base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_dj;
+
+    #[test]
+    fn dj_is_told_from_songs() {
+        let id = "SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify";
+        assert!(is_dj(id, "DJ", 0));
+        assert!(!is_dj(id, "DJ", 3), "альбом с таким названием");
+        assert!(!is_dj(id, "HELLO", 0));
+        assert!(!is_dj("Chrome", "DJ", 0));
+    }
 }

@@ -1,5 +1,5 @@
 //! Windows: медиасессии (то, что видно в панельке громкости) и ползунки приложений из микшера.
-use super::{image_url, Command, Session};
+use super::{image_url, is_dj, Command, Repeat, Session};
 use crate::app;
 use std::collections::HashMap;
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
@@ -8,8 +8,10 @@ use tauri::AppHandle;
 use windows::core::{Interface, Result, RuntimeType, HSTRING};
 use windows::Media::Control::{
     GlobalSystemMediaTransportControlsSession as Player, GlobalSystemMediaTransportControlsSessionManager as Manager,
-    GlobalSystemMediaTransportControlsSessionMediaProperties as Track, GlobalSystemMediaTransportControlsSessionPlaybackStatus as Status,
+    GlobalSystemMediaTransportControlsSessionMediaProperties as Track, GlobalSystemMediaTransportControlsSessionPlaybackInfo as PlaybackInfo,
+    GlobalSystemMediaTransportControlsSessionPlaybackStatus as Status,
 };
+use windows::Media::MediaPlaybackAutoRepeatMode as RepeatMode;
 use windows::Storage::Streams::DataReader;
 use windows::Win32::Foundation::{CloseHandle, E_FAIL};
 use windows::Win32::Media::Audio::{
@@ -91,18 +93,36 @@ fn volume(id: &str, processes: &Processes) -> f64 {
 }
 
 // ---------- Медиасессии ----------
+/// Режимы сообщаем, только если плеер даёт их и переключать
+fn modes(info: &PlaybackInfo) -> Result<(Option<bool>, Option<Repeat>)> {
+    let controls = info.Controls()?;
+    let shuffle = info.IsShuffleActive().and_then(|v| v.Value()).ok().filter(|_| controls.IsShuffleEnabled().unwrap_or(false));
+    let repeat = info.AutoRepeatMode().and_then(|v| v.Value()).ok().filter(|_| controls.IsRepeatEnabled().unwrap_or(false));
+    let repeat = repeat.map(|mode| match mode {
+        RepeatMode::Track => Repeat::Track,
+        RepeatMode::List => Repeat::List,
+        _ => Repeat::Off,
+    });
+    Ok((shuffle, repeat))
+}
+
 fn describe(player: &Player, track: &Track, processes: &Processes) -> Result<Session> {
     let time = player.GetTimelineProperties()?;
+    let info = player.GetPlaybackInfo()?;
+    let (shuffle, repeat) = modes(&info).unwrap_or_default();
     let id = player.SourceAppUserModelId()?.to_string();
     let seconds = |ticks: i64| (ticks as f64 / 10_000.0).round() / 1000.0;
     Ok(Session {
         title: track.Title()?.to_string(),
         artist: track.Artist()?.to_string(),
-        playing: player.GetPlaybackInfo()?.PlaybackStatus()? == Status::Playing,
+        playing: info.PlaybackStatus()? == Status::Playing,
         position: seconds(time.Position()?.Duration),
         duration: seconds(time.EndTime()?.Duration),
         volume: volume(&id, processes),
         updated: time.LastUpdatedTime()?.UniversalTime / 10_000 - 11_644_473_600_000, // Windows считает время с 1601 года
+        shuffle,
+        repeat,
+        dj: is_dj(&id, &track.AlbumTitle()?.to_string(), track.TrackNumber()?),
         id,
     })
 }
@@ -153,6 +173,15 @@ fn perform(manager: &Manager, command: Command) -> Result<()> {
         Command::Pause(id) => wait(find(&id)?.TryPauseAsync()?)?,
         Command::Next(id) => wait(find(&id)?.TrySkipNextAsync()?)?,
         Command::Prev(id) => wait(find(&id)?.TrySkipPreviousAsync()?)?,
+        Command::Shuffle(id, on) => wait(find(&id)?.TryChangeShuffleActiveAsync(on)?)?,
+        Command::Repeat(id, mode) => {
+            let mode = match mode {
+                Repeat::Off => RepeatMode::None,
+                Repeat::List => RepeatMode::List,
+                Repeat::Track => RepeatMode::Track,
+            };
+            wait(find(&id)?.TryChangeAutoRepeatModeAsync(mode)?)?
+        }
         Command::Volume(id, level) => {
             for slider in mixer(&id, &processes())? {
                 unsafe { slider.SetMasterVolume(level.clamp(0.0, 1.0) as f32, std::ptr::null())? };

@@ -1,5 +1,5 @@
 //! Общее состояние радио и всё, что меняет его со временем: музыка, обои, часы.
-use crate::media::{Command, Media, Session};
+use crate::media::{Command, Media, Repeat, Session};
 use crate::{audio, commands, hotkeys, journal::Journal, lang, only_one::OnlyOne, progress::Progress, settings::Settings, shy::{Move, Shy}, sleep::Sleep, store::Store, tray, updates, wallpaper, windows_ui};
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -50,8 +50,17 @@ pub fn now() -> i64 {
 
 // ---------- Музыка и обои ----------
 pub fn on_sessions(app: &AppHandle, sessions: Vec<Session>) {
-    radio(app).sessions = sessions.clone();
+    let fresh = {
+        let mut r = radio(app);
+        r.sessions = sessions.clone();
+        // Диджей на паузе ещё не договорил, поэтому про него пока ничего не знаем
+        let spotify = sessions.iter().find(|s| s.id.to_lowercase().contains("spotify") && (s.playing || !s.dj));
+        r.progress.hear_dj(spotify.map(|s| s.dj))
+    };
     let _ = app.emit("sessions", &sessions);
+    if !fresh.is_empty() {
+        reward(app, &fresh);
+    }
     keep_one(app);
     tray::update_hint(app);
 }
@@ -115,6 +124,7 @@ fn count_listening(app: &AppHandle, elapsed: f64) {
         let Some(track) = r.sessions.iter().find(|s| s.playing).cloned() else { return };
         let night = r.settings.night;
         let before = r.progress.data.tracks;
+        r.progress.tune(track.shuffle == Some(true), (track.repeat == Some(Repeat::Track)).then_some(track.duration));
         let fresh = r.progress.listen(&format!("{}|{}", track.title, track.artist), elapsed, night, chrono::Local::now());
         if r.progress.data.tracks > before {
             r.journal.add(&track.title, &track.artist, now());

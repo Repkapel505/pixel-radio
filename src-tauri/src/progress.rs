@@ -35,6 +35,9 @@ pub struct Data {
     pub naps: u32,           // заснули под таймер
     pub hides: u32,          // прятались от игр
     pub stares: u32,         // долго смотрели радио в спину
+    pub shuffled: u32,       // треки, сыгранные вразброс
+    pub loops: u32,          // сколько раз подряд крутили один трек
+    pub djs: u32,            // сколько раз говорил диджей
     pub models: Vec<String>, // какие корпуса видели
     pub wrecks: Vec<String>, // какие корпуса разбили
     pub last_day: Option<String>,
@@ -61,6 +64,10 @@ pub struct Progress {
     pub data: Data,
     track: String,
     heard: f64,
+    shuffle: bool,
+    looping: Option<f64>, // длина трека, если он стоит на повторе
+    laps: f64,            // сколько кругов он так прошёл
+    dj_talks: bool,
 }
 
 impl Progress {
@@ -83,6 +90,9 @@ impl Progress {
             "naps" => d.naps.into(),
             "hides" => d.hides.into(),
             "stares" => d.stares.into(),
+            "shuffled" => d.shuffled.into(),
+            "loops" => d.loops.into(),
+            "djs" => d.djs.into(),
             "models" => d.models.len() as f64,
             "wrecks" => d.wrecks.len() as f64,
             _ => 0.0,
@@ -97,6 +107,20 @@ impl Progress {
         fresh
     }
 
+    /// Режимы плеера, вызывать перед listen. looping: длина трека, если он стоит на повторе
+    pub fn tune(&mut self, shuffle: bool, looping: Option<f64>) {
+        self.shuffle = shuffle;
+        self.looping = looping;
+    }
+
+    /// talks: говорит ли диджей, None если Spotify молчит. Пауза посреди реплики новым выходом не считается
+    pub fn hear_dj(&mut self, talks: Option<bool>) -> Vec<String> {
+        let Some(talks) = talks else { return Vec::new() };
+        let started = talks && !self.dj_talks;
+        self.dj_talks = talks;
+        if started { self.act("djs") } else { Vec::new() }
+    }
+
     /// Вызывается, пока играет музыка. Возвращает id новых предметов
     pub fn listen(&mut self, track: &str, elapsed: f64, night: Option<[u32; 2]>, now: DateTime<Local>) -> Vec<String> {
         let step = elapsed.clamp(0.0, MAX_STEP);
@@ -107,11 +131,23 @@ impl Progress {
         if track != self.track {
             self.track = track.to_string();
             self.heard = 0.0;
+            self.laps = 0.0;
+        }
+        match self.looping {
+            // Складываем доли круга, а не секунды: при смене трека длина приходит раньше названия.
+            // Длина ещё не пришла: шаг пропускаем, счёт не сбрасываем
+            Some(length) if length > 0.0 => {
+                self.laps += step / length;
+                self.data.loops = self.data.loops.max((self.laps + 1e-6) as u32);
+            }
+            Some(_) => {}
+            None => self.laps = 0.0,
         }
         let before = self.heard;
         self.heard += step;
         if before < COUNT_AFTER && self.heard >= COUNT_AFTER {
             self.data.tracks += 1;
+            self.data.shuffled += u32::from(self.shuffle);
         }
 
         let today = day_of(&now);
@@ -141,6 +177,7 @@ impl Progress {
             "naps" => &mut d.naps,
             "hides" => &mut d.hides,
             "stares" => &mut d.stares,
+            "djs" => &mut d.djs,
             _ => {
                 let (list, model) = match what.split_once(':') {
                     Some(("model", model)) => (&mut d.models, model),
@@ -275,8 +312,57 @@ mod tests {
     }
 
     #[test]
+    fn modes_give_items() {
+        let mut p = Progress::default();
+        listen(&mut p, "a", 40);
+        assert_eq!(p.data.shuffled, 0, "по порядку не считается");
+        p.tune(true, None);
+        let fresh: Vec<String> = (0..20).flat_map(|i| listen(&mut p, &format!("t{i}"), 40)).collect();
+        assert!(fresh.contains(&"dice".to_string()));
+
+        // Пять полных кругов по 100 секунд. Выключил повтор или сменил трек: счёт сначала
+        let mut p = Progress::default();
+        p.tune(false, Some(100.0));
+        assert!(!listen(&mut p, "a", 450).contains(&"record".to_string()));
+        p.tune(false, None);
+        listen(&mut p, "a", 5);
+        p.tune(false, Some(100.0));
+        listen(&mut p, "a", 450);
+        assert_eq!(p.data.loops, 4);
+        listen(&mut p, "b", 60);
+        assert_eq!(p.data.loops, 4);
+        assert!(listen(&mut p, "b", 440).contains(&"record".to_string()));
+        p.tune(false, Some(0.0));
+        listen(&mut p, "c", 60);
+        assert_eq!(p.data.loops, 5, "длина неизвестна: не считаем");
+
+        // Длина мигнула: счёт не сорвался и чужой длиной не раздулся
+        let mut p = Progress::default();
+        p.tune(false, Some(600.0));
+        listen(&mut p, "long", 595);
+        p.tune(false, Some(0.0));
+        p.listen("long", 5.0, NIGHT, day(12, 1));
+        p.tune(false, Some(100.0));
+        p.listen("long", 5.0, NIGHT, day(12, 1));
+        assert_eq!(p.data.loops, 1);
+
+        // Пауза и плей на одной реплике это один выход
+        for _ in 0..20 {
+            assert!(p.hear_dj(Some(true)).is_empty());
+            assert!(p.hear_dj(None).is_empty());
+        }
+        assert_eq!(p.data.djs, 1);
+        for _ in 0..8 {
+            p.hear_dj(Some(false));
+            assert!(p.hear_dj(Some(true)).is_empty());
+        }
+        p.hear_dj(Some(false));
+        assert_eq!(p.hear_dj(Some(true)), ["headphones"]);
+    }
+
+    #[test]
     fn every_item_can_be_earned() {
-        let known = ["tracks", "seconds", "nightSeconds", "wallpapers", "bestStreak", "signals", "repairs", "turns", "photos", "naps", "hides", "stares", "models", "wrecks"];
+        let known = ["tracks", "seconds", "nightSeconds", "wallpapers", "bestStreak", "signals", "repairs", "turns", "photos", "naps", "hides", "stares", "shuffled", "loops", "djs", "models", "wrecks"];
         for item in ITEMS.iter() {
             assert!(known.contains(&item.stat.as_str()) && item.need > 0.0, "{}", item.id);
         }

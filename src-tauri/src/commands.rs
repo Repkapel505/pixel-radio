@@ -1,6 +1,6 @@
 //! Всё, что окну разрешено просить у программы. Список тот же, что в ui/bridge.js.
 use crate::app::{self, now, radio, save_progress};
-use crate::media::Command;
+use crate::media::{Command, Repeat};
 use crate::progress::ITEMS;
 use crate::windows_ui::{self, Mouse};
 use crate::{hotkeys, lang, wallpaper};
@@ -43,6 +43,11 @@ fn command(app: AppHandle, name: String, id: String) {
         "toggle" => Command::Toggle(id),
         "next" => Command::Next(id),
         "prev" => Command::Prev(id),
+        "shuffle:on" => Command::Shuffle(id, true),
+        "shuffle:off" => Command::Shuffle(id, false),
+        "repeat:off" => Command::Repeat(id, Repeat::Off),
+        "repeat:list" => Command::Repeat(id, Repeat::List),
+        "repeat:track" => Command::Repeat(id, Repeat::Track),
         _ => return,
     };
     app::send(&app, command);
