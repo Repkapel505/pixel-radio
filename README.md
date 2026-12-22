@@ -11,7 +11,7 @@ It takes its colors from your wallpaper and controls whatever is already playing
 
 ## Install
 
-GitHub builds the installers: open the Actions tab, pick the latest successful run, and scroll down to Artifacts.
+Download the installer from the [latest release](https://github.com/Repkapel505/pixel-radio/releases/latest).
 
 **Windows 10 and 11.** Download `Pixel Radio_…-setup.exe` (about 2 MB) and double-click it. The radio installs itself and puts a shortcut on your desktop.
 Windows will warn about an unknown publisher, because the app isn't signed (certificates cost money). Click "More info", then "Run anyway".
