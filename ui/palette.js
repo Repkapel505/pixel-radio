@@ -50,8 +50,8 @@ export function makePalette(image) {
   const other = sorted.find((b) => b.weight > sorted[0].weight * 0.12 && distance(hueOf(b)) > 0.12);
   const second = other ? hueOf(other) : main;
 
-  // Сочные обои: бумбокс. Тёмные и блёклые: рация. Спокойные: ламповый приёмник
-  const mood = vivid >= 0.4 ? 'boombox' : brightness < 0.35 && vivid < 0.25 ? 'walkie' : 'tube';
+  // Кислотные обои: плеер. Сочные: бумбокс. Тёмные и блёклые: рация. Тёмные с цветом: телевизор. Спокойные: ламповый приёмник
+  const mood = vivid >= 0.75 ? 'player' : vivid >= 0.4 ? 'boombox' : brightness >= 0.35 ? 'tube' : vivid < 0.25 ? 'walkie' : 'tv';
 
   return {
     mood,

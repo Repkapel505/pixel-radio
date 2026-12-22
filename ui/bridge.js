@@ -1,7 +1,7 @@
 // Мостик между окном и программой на Rust. Окно умеет просить только то, что перечислено здесь и в src-tauri/src/commands.rs
 const { core: { invoke }, event: { listen } } = window.__TAURI__;
 
-const EVENTS = ['sessions', 'wallpaper', 'cover', 'progress', 'hotkey', 'sleep', 'settings', 'levels', 'visible'];
+const EVENTS = ['sessions', 'wallpaper', 'cover', 'progress', 'hotkey', 'sleep', 'settings', 'levels', 'visible', 'update'];
 const handlers = {};
 const early = []; // события, которые пришли раньше, чем окно успело подписаться
 const ready = Promise.all(EVENTS.map((name) => listen(name, ({ payload }) => {
@@ -27,6 +27,7 @@ window.radio = {
   onSettings: on('settings'),
   onLevels: on('levels'),
   onVisible: on('visible'),
+  onUpdate: on('update'),
   openSettings: () => invoke('open_settings'),
   settings: () => ready.then(() => invoke('settings')),
   changeSettings: (patch) => invoke('change_settings', { patch }),
@@ -35,6 +36,8 @@ window.radio = {
   sleep: (minutes) => invoke('sleep', { minutes }),
   journal: () => invoke('journal'),
   copy: (text) => invoke('copy', { text }),
+  photo: (data) => invoke('photo', { data }),
+  act: (what) => invoke('act', { what }),
   signal: () => invoke('signal'),
   wear: (id) => invoke('wear', { id }),
   command: (name, id) => invoke('command', { name, id }),

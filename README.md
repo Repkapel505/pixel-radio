@@ -24,7 +24,8 @@ It will then ask about audio and about controlling Spotify or Music. Without the
 
 - The radio listens to your computer's sound so it can move to the beat. It doesn't record or send anything.
 - Track counts, the radio log and settings stay on your computer, in `%APPDATA%\pixel-radio` or `~/Library/Application Support/pixel-radio`.
-- On Windows the radio never goes online by itself. On macOS it downloads the current track's cover from Spotify's servers.
+- At launch and once a day the radio asks GitHub whether there is a new version. You can turn this off in the settings. It sends nothing about you or your music.
+- On macOS it also downloads the current track's cover from Spotify's servers.
 
 ## Features
 
@@ -33,13 +34,16 @@ It will then ask about audio and about controlling Spotify or Music. Without the
 - **One source at a time.** Play something in the browser and Spotify pauses, and vice versa. You can turn this off.
 - **Moves to the beat.** Bass pushes the speakers, vocals and guitars light up the dial, cymbals shake the antenna, and notes fly out on the beat.
 - **Track changes.** The air fills with static, the needle hunts for the signal, and then the cover appears on the cassette.
-- **Three models.** Boombox, tube radio and walkie-talkie. The radio picks one to match your wallpaper, or you can choose.
-- **Inventory.** Listening earns you items. Click one to put it on or take it off.
+- **Five models.** Boombox, tube radio, walkie-talkie, television and cassette player. The radio picks one to match your wallpaper, or you can choose.
+- **Inventory.** You earn items by listening and by playing with the radio. Click one to put it on or take it off.
+- **You can break it.** A quick click on the casing is a hit. Hits leave cracks, and the fifteenth one breaks the radio, each model in its own way. Seven more hits fix it. Your music keeps playing, and a restart makes the radio whole again.
 - **Radio log.** Your last 20 tracks and the week's top. Click a row to copy the name.
+- **Photo.** The camera button takes a picture of your radio with the track, cover and items. It goes to Pictures/Pixel Radio and to the clipboard, ready to paste into a chat.
 - **Sleep timer.** 15, 30, 60 or 90 minutes. The sound fades during the last minute, then the music pauses.
 - **Night mode.** The radio goes dark, the dial glows and the notes drift more slowly.
 - **Mini mode and tray icon.** Shrink the radio, or hide it next to the clock.
-- **Hotkeys.** Ctrl+Alt plus: P pause, period next, comma previous, = louder, - quieter, R show or hide.
+- **Makes way for games.** On Windows the radio hides when a game or video goes full screen, and comes back afterwards. You can turn this off.
+- **Hotkeys.** Ctrl+Alt (Control+Option on macOS) plus: P pause, period next, comma previous, = louder, - quieter, R show or hide.
 
 ## Settings
 
@@ -55,7 +59,7 @@ Click the sliders button on the radio, or right-click the tray icon. Changes app
 - Volume control works for apps that play through the default audio device.
 - With several monitors, the radio uses the first one's wallpaper.
 - **On macOS** the radio only sees Spotify and Music, not browsers. Music has no covers.
-- **The macOS version hasn't been tested with real music on a real Mac yet.** We only know that it builds, and that the Apple silicon version starts.
+- **The macOS version** is younger and less tested than the Windows one. If something breaks, please open an issue.
 
 ## Development
 

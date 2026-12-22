@@ -8,6 +8,9 @@
 </head>
 <body>
   <form id="form">
+    <section id="update" hidden>
+      <div class="line"><span id="updateText"></span><button type="button" class="slot" id="download" data-t="download"></button></div>
+    </section>
     <section>
       <h2 data-t="look"></h2>
       <label><span data-t="language"></span> <select id="language">
@@ -22,6 +25,7 @@
       </select></label>
       <div class="line" id="engine"><span id="folder"></span><button type="button" class="slot" id="pick" data-t="folder"></button></div>
       <label><span data-t="pin"></span><input type="checkbox" id="alwaysOnTop"></label>
+      <label id="gamesLine"><span><span data-t="hideInGames"></span><small data-t="hideInGamesHint"></small></span><input type="checkbox" id="hideInGames"></label>
       <label id="loginLine"><span data-t="login"></span><input type="checkbox" id="login"></label>
     </section>
     <section>
@@ -44,8 +48,12 @@
     </section>
     <section>
       <h2 data-t="hotkeys"></h2>
-      <p data-t="hotkeysHint"></p>
+      <p id="hotkeysHint" data-t="hotkeysHint"></p>
       <div id="hotkeys"></div>
+    </section>
+    <section>
+      <h2 id="version"></h2>
+      <label><span><span data-t="checkUpdates"></span><small data-t="checkUpdatesHint"></small></span><input type="checkbox" id="checkUpdates"></label>
     </section>
   </form>
   <script type="module" src="bridge.js"></script>

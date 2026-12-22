@@ -9,6 +9,7 @@ export function createStatic(getLoudness) {
   let loudness = 0;
   let context;
   let strange = false;
+  let quietAt = 0;
 
   function hiss() {
     context ??= new AudioContext();
@@ -27,6 +28,29 @@ export function createStatic(getLoudness) {
     gain.gain.linearRampToValueAtTime(0, now + LENGTH);
     source.connect(tuner).connect(gain).connect(context.destination);
     source.onended = () => { if (performance.now() >= until) context.suspend(); };
+    source.start();
+  }
+
+  // Удар по корпусу: короткий треск. strength 1: звон разбитого стекла
+  function knock(strength) {
+    const volume = getLoudness();
+    if (volume <= 0) return;
+    context ??= new AudioContext();
+    context.resume();
+    const length = 0.06 + strength * 0.6;
+    const buffer = new AudioBuffer({ length: Math.ceil(context.sampleRate * length), sampleRate: context.sampleRate });
+    const data = buffer.getChannelData(0);
+    // Осколки: редкие щелчки поверх затухающего шума
+    for (let i = 0; i < data.length; i++) {
+      const left = 1 - i / data.length;
+      data[i] = (Math.random() * 2 - 1) * (left ** 6 + (Math.random() < 0.02 ? left : 0) * strength);
+    }
+    const source = new AudioBufferSourceNode(context, { buffer });
+    const tone = new BiquadFilterNode(context, { type: 'bandpass', Q: 0.6, frequency: 900 + strength * 3200 });
+    source.connect(tone).connect(new GainNode(context, { gain: Math.min(0.4, volume * (4 + strength * 4)) })).connect(context.destination);
+    // Удары частят: засыпаем, только когда всё отзвучало
+    quietAt = Math.max(quietAt, performance.now() + length * 1000);
+    source.onended = () => { if (performance.now() >= Math.max(until, quietAt - 20)) context.suspend(); };
     source.start();
   }
 
@@ -53,6 +77,7 @@ export function createStatic(getLoudness) {
   }
 
   return {
+    knock,
     // Чужая волна. Возвращает, сколько миллисекунд она продлится
     signal() {
       loudness = getLoudness();

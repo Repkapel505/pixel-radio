@@ -10,12 +10,15 @@ mod journal;
 mod lang;
 mod media;
 mod only_one;
+mod photo;
 mod progress;
 mod settings;
+mod shy;
 mod sleep;
 mod steam;
 mod store;
 mod tray;
+mod updates;
 mod wallpaper;
 mod windows_ui;
 

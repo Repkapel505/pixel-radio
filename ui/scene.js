@@ -2,6 +2,7 @@
 import * as THREE from './vendor/three.module.js';
 import { drawSticker } from './icons.js';
 import { createModels } from './models.js';
+import { createDamage, drawCrack } from './damage.js';
 
 // Два размера окна (те же числа в SIZES, main.js) и место камеры для каждого
 const VIEWS = {
@@ -12,6 +13,7 @@ const PIXEL = 2; // один пиксель сцены = 2×2 на экране
 const FPS = 30;
 const CALM_FPS = 15; // на паузе радио лишь медленно покачивается, чаще рисовать незачем
 const RED = new THREE.Color(1, 0.12, 0.08);
+const STARE = 10; // секунд смотреть радио в спину, чтобы оно это заметило
 const REST = { x: 0.16, y: -0.35 };
 
 // ---------- Эффекты PS1 ----------
@@ -63,21 +65,25 @@ function seeded(seed) {
   return () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
 }
 
-export function createScene(canvas, getNotePause, items) {
+// onAct(что): радио крутили, разглядывали со спины или сменили ему корпус. За это дают предметы
+export function createScene(canvas, getNotePause, items, onAct, isCalm) {
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: false });
   renderer.setPixelRatio(1);
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(30, 1, 1, 40);
   let view;
-  function resize(name) {
-    view = VIEWS[name];
-    renderer.setSize(view.width / PIXEL, view.height / PIXEL, false);
-    grid.value.set(view.width / PIXEL / 2, view.height / PIXEL / 2);
-    camera.aspect = view.width / view.height;
-    camera.position.set(0, view.y, view.z);
+  function aim({ width, height, y, z }) {
+    renderer.setSize(width, height, false);
+    grid.value.set(width / 2, height / 2);
+    camera.aspect = width / height;
+    camera.position.set(0, y, z);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
+  }
+  function resize(name) {
+    view = VIEWS[name];
+    aim({ ...view, width: view.width / PIXEL, height: view.height / PIXEL });
   }
   resize('full');
   const ambient = new THREE.AmbientLight(0xffffff, 1.1);
@@ -117,7 +123,16 @@ export function createScene(canvas, getNotePause, items) {
     accent: lit(),
     needle: glow(),
     note: lit(),
+    // Цвета вещей от обоев не зависят
+    paper: lit({ color: '#f4f4ec' }),
+    plaster: lit({ color: '#e0a878' }),
+    red: lit({ color: '#d8341f' }),
+    black: lit({ color: '#101416' }),
+    brass: lit({ color: '#e0b040' }),
+    tapeBrown: lit({ color: '#6b3f22' }),
+    smoke: lit({ color: '#8b9294' }),
   };
+  const rainbow = ['#e0452f', '#ff9a3c', '#ffd84a', '#7ddc5a', '#6fd6e8', '#c07bf0'].map((color) => lit({ color }));
 
   const radio = new THREE.Group();
   radio.position.y = 0.0;
@@ -135,6 +150,9 @@ export function createScene(canvas, getNotePause, items) {
   for (const id of ['bolt', 'skull']) drawSticker(tex[id].ctx, items.find((item) => item.id === id).icon);
   const models = createModels(mat, radio);
   let model = models.boombox;
+  let modelName = 'boombox';
+  const damage = createDamage();
+  const cracksOn = (on) => { for (const crack of damage.of(modelName).cracks) if (crack.on === on) drawCrack(tex[on].ctx, crack, seeded(crack.seed), on === 'tape' ? 0.8 : 1); };
 
   // ---------- Раскраска под обои ----------
   function grime({ ctx, width, height }, palette, seed) {
@@ -169,6 +187,7 @@ export function createScene(canvas, getNotePause, items) {
   function pickModel() {
     const name = models[look.model] ? look.model : look.palette.mood;
     model = models[name];
+    modelName = name;
     for (const other of Object.values(models)) other.group.visible = other === model;
     return name;
   }
@@ -176,7 +195,7 @@ export function createScene(canvas, getNotePause, items) {
   // Свой материал у каждого корпуса: у приёмника волокна дерева, у рации ржавчина
   function patina({ ctx, width, height }, name, palette, seed) {
     const random = seeded(seed);
-    if (name === 'tube') {
+    if (name === 'tube' || name === 'tv') {
       ctx.fillStyle = palette.bodyDark;
       for (let y = 0; y < height; y += 2) {
         ctx.globalAlpha = 0.1 + random() * 0.35;
@@ -197,16 +216,35 @@ export function createScene(canvas, getNotePause, items) {
     }
   }
 
+  // Пятна поверх краски, у каждой стенки свои
+  function camouflage({ ctx, width, height }, seed) {
+    const random = seeded(seed);
+    for (const color of ['#5d7a3a', '#39492a', '#6b5434', '#5d7a3a']) {
+      ctx.fillStyle = color;
+      for (let i = 0; i < width * height / 700; i++) {
+        let [x, y] = [random() * width, random() * height];
+        for (let part = 0; part < 7; part++) {
+          ctx.fillRect(Math.floor(x), Math.floor(y), 4 + Math.floor(random() * 9), 3 + Math.floor(random() * 5));
+          x += random() * 10 - 5;
+          y += random() * 6 - 3;
+        }
+      }
+    }
+  }
+
   function paint() {
     const { worn } = look;
     const name = pickModel();
+    onAct(`model:${name}`);
     const palette = worn.has('gold') ? { ...look.palette, body: '#d39b2a', bodyDark: '#4a3210' } : look.palette;
     fill(tex.shell, palette.body);
     patina(tex.shell, name, palette, 5);
+    if (worn.has('camo')) camouflage(tex.shell, 3);
     grime(tex.shell, palette, 11);
 
     fill(tex.front, palette.body);
     patina(tex.front, name, palette, 7);
+    if (worn.has('camo')) camouflage(tex.front, 13);
     let { ctx } = tex.front;
     ctx.fillStyle = palette.bodyDark;
     ctx.fillRect(0, 21, 128, 1);
@@ -230,10 +268,12 @@ export function createScene(canvas, getNotePause, items) {
       }
     }
     grime(tex.front, palette, 23);
+    cracksOn('front');
 
     // Задняя стенка: решётка, отсек батареек, шильдик
     fill(tex.back, palette.body);
     patina(tex.back, name, palette, 9);
+    if (worn.has('camo')) camouflage(tex.back, 17);
     ({ ctx } = tex.back);
     ctx.fillStyle = palette.bodyDark;
     for (let y = 10; y < 28; y += 4) ctx.fillRect(14, y, 100, 2);
@@ -246,6 +286,7 @@ export function createScene(canvas, getNotePause, items) {
     ctx.textAlign = 'center';
     ctx.fillText('repkapel.dev', 64, 54);
     grime(tex.back, palette, 37);
+    cracksOn('back');
 
     fill(tex.cone, palette.bodyDark);
     ({ ctx } = tex.cone);
@@ -296,11 +337,15 @@ export function createScene(canvas, getNotePause, items) {
       const height = Math.min(art.height, art.width * 28 / 44);
       ctx.drawImage(art, 0, (art.height - height) * 0.35, art.width, height, 2, 2, 44, 28);
     }
-    ctx.fillStyle = palette.bodyDark;
-    ctx.fillRect(12, 23, 24, 7);
-    ctx.fillStyle = palette.ink;
-    ctx.fillRect(15, 24, 4, 4);
-    ctx.fillRect(29, 24, 4, 4);
+    if (model.screen && damage.of(modelName).broken) fill(tex.tape, '#0a0e10'); // экран погас
+    if (!model.screen) { // у телевизора вместо кассеты экран, катушки ему ни к чему
+      ctx.fillStyle = palette.bodyDark;
+      ctx.fillRect(12, 23, 24, 7);
+      ctx.fillStyle = palette.ink;
+      ctx.fillRect(15, 24, 4, 4);
+      ctx.fillRect(29, 24, 4, 4);
+    }
+    cracksOn('tape');
     tex.tape.texture.needsUpdate = true;
   }
 
@@ -314,6 +359,7 @@ export function createScene(canvas, getNotePause, items) {
         ctx.fillRect(x, y, 2, 2);
       }
     }
+    cracksOn('tape');
     tex.tape.texture.needsUpdate = true;
   }
 
@@ -328,12 +374,13 @@ export function createScene(canvas, getNotePause, items) {
   function spawnNote() {
     const note = new THREE.Group();
     const double = Math.random() < 0.4;
+    const color = look.worn.has('rainbow') ? rainbow[Math.floor(Math.random() * rainbow.length)] : mat.note;
     for (const x of double ? [-0.26, 0.26] : [0]) {
-      add(head, mat.note, x - 0.15, -0.3, 0, note);
-      add(stem, mat.note, x, 0, 0, note);
+      add(head, color, x - 0.15, -0.3, 0, note);
+      add(stem, color, x, 0, 0, note);
     }
-    if (double) add(beam, mat.note, 0, 0.3, 0, note);
-    else add(flag, mat.note, 0.12, 0.24, 0, note).rotation.z = -0.6;
+    if (double) add(beam, color, 0, 0.3, 0, note);
+    else add(flag, color, 0.12, 0.24, 0, note).rotation.z = -0.6;
     // Вылетает из динамика, даже если радио сейчас повёрнуто
     const cone = model.cones[Math.floor(Math.random() * model.cones.length)];
     note.position.copy(cone.getWorldPosition(new THREE.Vector3()));
@@ -370,12 +417,58 @@ export function createScene(canvas, getNotePause, items) {
     }
   }
 
+  // ---------- Осколки и дым ----------
+  const splinter = new THREE.TetrahedronGeometry(0.09, 0);
+  const puff = new THREE.IcosahedronGeometry(0.13, 0);
+  const bits = [];
+  function throwBit(geometry, material, point, speed, life, gravity) {
+    const mesh = add(geometry, material, point.x, point.y, point.z, scene);
+    bits.push({ mesh, speed, life, age: 0, gravity, spin: Math.random() * 14 - 7 });
+  }
+  function scatter(point, count) {
+    for (let i = 0; i < count; i++) {
+      const speed = new THREE.Vector3((Math.random() - 0.5) * 3.4, Math.random() * 2.8 + 0.4, Math.random() * 1.8 + 0.4);
+      throwBit(splinter, [mat.metal, mat.paper, mat.dark, mat.accent][i % 4], point, speed, 1.4, 7);
+    }
+  }
+  let sincePuff = 0;
+  function moveBits(dt, broken) {
+    sincePuff += dt;
+    if (broken && sincePuff > 0.45) {
+      sincePuff = 0;
+      const from = model.group.localToWorld(new THREE.Vector3((Math.random() - 0.5) * 0.8, 0.7, 0));
+      throwBit(puff, mat.smoke, from, new THREE.Vector3((Math.random() - 0.5) * 0.3, 0.8, 0.1), 2, 0);
+    }
+    for (let i = bits.length - 1; i >= 0; i--) {
+      const bit = bits[i];
+      bit.age += dt;
+      if (bit.age >= bit.life) {
+        scene.remove(bit.mesh);
+        bits.splice(i, 1);
+        continue;
+      }
+      bit.speed.y -= bit.gravity * dt;
+      bit.mesh.position.addScaledVector(bit.speed, dt);
+      bit.mesh.rotation.x += bit.spin * dt;
+      bit.mesh.rotation.y += bit.spin * 0.7 * dt;
+      bit.mesh.scale.setScalar(Math.min(1.4, 0.5 + bit.age) * Math.min(1, (bit.life - bit.age) * 2.5));
+    }
+  }
+
   // ---------- Осмотр предмета мышкой ----------
   const spin = { x: REST.x, y: REST.y, vx: 0, vy: 0, held: false, idle: 99 };
+  let turned = 0; // сколько накрутили рукой, в радианах
+  let behind = 0; // сколько секунд радио стоит к нам спиной
+  let flinch = 0; // вздрагивает от тычка
   const grab = {
     start() { spin.held = true; spin.vx = spin.vy = 0; },
     move(dx, dy) {
       spin.y += (spin.vy = dx * 0.012);
+      turned += Math.abs(spin.vy);
+      if (turned >= Math.PI * 2) {
+        turned -= Math.PI * 2;
+        onAct('turns');
+      }
       spin.x = Math.max(-1.2, Math.min(1.2, spin.x + (spin.vx = dy * 0.012)));
     },
     end() { spin.held = false; spin.idle = 0; },
@@ -383,10 +476,33 @@ export function createScene(canvas, getNotePause, items) {
 
   // Попал ли курсор в ручку громкости (координаты внутри окна)
   const ray = new THREE.Raycaster();
-  function overKnob(x, y) {
+  // Луч задевает и спрятанные вещи, их пропускаем
+  function shown(object) {
+    for (let o = object; o; o = o.parent) if (!o.visible) return false;
+    return true;
+  }
+  function strike(x, y) {
     ray.setFromCamera(new THREE.Vector2((x / view.width) * 2 - 1, 1 - (y / view.height) * 2), camera);
-    const [first] = ray.intersectObject(model.group, true);
-    return first?.object === model.volume || first?.object.parent === model.volume;
+    return ray.intersectObject(model.group, true).find(({ object }) => shown(object));
+  }
+  function overKnob(x, y) {
+    const object = strike(x, y)?.object;
+    return Boolean(object) && (object === model.volume || object.parent === model.volume);
+  }
+  // Ткнули, а не покрутили. Возвращает, что вышло: null (мимо), 'hit', 'warning', 'broken' или 'fixed'
+  function poke(x, y) {
+    const found = strike(x, y);
+    if (!found) return null;
+    flinch = 1;
+    const { object, face, uv, point } = found;
+    const material = Array.isArray(object.material) ? object.material[face.materialIndex] : object.material;
+    const on = ['front', 'back', 'tape'].find((name) => mat[name] === material);
+    const event = damage.hit(modelName, on && uv ? { on, x: uv.x * tex[on].width, y: (1 - uv.y) * tex[on].height } : null);
+    scatter(point, event === 'broken' ? 26 : event === 'fixed' ? 0 : 3);
+    if (event === 'broken') onAct(`wreck:${modelName}`);
+    if (event === 'fixed') onAct('repairs');
+    paint();
+    return event;
   }
 
   function turn(dt, time) {
@@ -415,6 +531,8 @@ export function createScene(canvas, getNotePause, items) {
   let night = null;
   let noisy = false;
   let red = 0;
+  let wreck = 0; // 0 целое, 1 развалилось: детали едут на места плавно
+  let wreckOf = '';
   let awake = true;
   let wake = () => {};
   function run(getStatus) {
@@ -443,26 +561,55 @@ export function createScene(canvas, getNotePause, items) {
       // Чужая волна: свет медленно наливается красным
       red += (Number(signal) - red) * Math.min(1, dt * 2.5);
       for (const light of [ambient, key]) light.color.setRGB(1, 1 - red * 0.85, 1 - red * 0.88);
-      moveNotes(dt, playing && noise === 0, hit, night);
+      const { broken } = damage.of(modelName);
+      if (wreckOf !== modelName) wreck = Number(broken); // другой корпус: он сломан или цел сразу, без анимации
+      wreckOf = modelName;
+      wreck += (Number(broken) - wreck) * Math.min(1, dt * 9);
+      moveBits(dt, broken);
+      moveNotes(dt, playing && noise === 0 && !broken, hit, night);
       for (const cone of model.cones) {
         cone.scale.setScalar(1 + bass * 0.13 + mid * 0.04);
-        cone.position.z = cone.userData.z + bass * 0.16;
+        cone.position.z = cone.userData.z + bass * 0.16 + wreck * (model.pop ?? 0) * (1 + Math.sin(time * 5) * 0.08);
+        cone.rotation.x = wreck * (model.pop ?? 0) * 0.7;
       }
+      model.springs.forEach((spring, i) => {
+        spring.visible = wreck > 0.05;
+        spring.scale.z = Math.max(0.01, model.cones[i].position.z - spring.position.z);
+      });
+      if (model.ribbon) {
+        model.ribbon.visible = wreck > 0.05;
+        model.ribbon.scale.y = Math.max(0.01, wreck);
+        model.ribbon.rotation.z = Math.sin(time * 1.7) * 0.06;
+      }
+      model.tuner.position.y = model.tuner.userData.y - wreck * 0.16;
+      model.tuner.rotation.z = wreck * 0.5;
       // На ударе корпус подпрыгивает и заваливается то влево, то вправо
       if (hit) lean = lean > 0 ? -1 : 1;
       tilt += (lean * bass * 0.05 - tilt) * Math.min(1, dt * 18);
       radio.position.y = bass * 0.1;
-      radio.rotation.z = tilt + (Math.random() - 0.5) * noise * 0.09;
-      radio.position.x = (Math.random() - 0.5) * noise * 0.06;
+      radio.rotation.z = tilt + (Math.random() - 0.5) * noise * 0.09 - wreck * 0.09;
+      flinch *= Math.exp(-dt * 7);
+      radio.position.x = (Math.random() - 0.5) * noise * 0.06 + Math.sin(time * 45) * flinch * 0.07;
+      behind = Math.cos(spin.y) < -0.6 ? behind + dt : 0;
+      if (behind >= STARE && behind - dt < STARE) onAct('stares');
+      model.key.rotation.x = time * (playing ? 1.6 : 0.3);
+      for (const pupil of model.pupils) {
+        pupil.position.x = pupil.userData.x + Math.sin(time * 1.3) * 0.045 + flinch * Math.sin(time * 40) * 0.04;
+        pupil.position.y = -0.03 + Math.cos(time * 1.9) * 0.03 + bass * 0.06;
+      }
       // Середина зажигает шкалу, верха трясут антенну
       const shine = 0.6 + night * 0.35 + (playing ? mid * 0.6 : 0);
       mat.dial.color.setScalar(noise > 0 ? 0.35 + Math.random() * 0.6 : shine);
       model.tip.scale.setScalar(look.worn.has('firefly') ? 1.7 + Math.sin(time * 2.4) * 0.4 : 1);
       if (red > 0.02) mat.dial.color.lerp(RED, red);
-      if (noise > 0) drawNoise();
+      if (broken) mat.dial.color.setScalar(0.25);
+      // Разбитый телевизор изредка пытается ожить. В спокойном режиме не мерцает
+      const snow = noise > 0 || (broken && model.screen && !isCalm() && time % 3 < 0.35);
+      if (snow) drawNoise();
       else if (noisy) drawTape();
-      noisy = noise > 0;
-      model.antenna.rotation.z = model.antenna.userData.angle + Math.sin(time * 38) * high * 0.09;
+      noisy = snow;
+      model.antenna.rotation.z = model.antenna.userData.angle + Math.sin(time * 38) * high * 0.09 + Math.sign(model.antenna.userData.angle) * wreck * model.droop;
+      if (model.ears) model.ears.rotation.z = 0.72 - wreck * 0.35;
       volumeAt += (volume - volumeAt) * Math.min(1, dt * 12);
       model.volume.rotation.y = (0.5 - volumeAt) * 4.8;
       if (noise > 0.2) needleAt += (Math.random() - needleAt) * 0.35; // стрелка ищет волну
@@ -470,7 +617,7 @@ export function createScene(canvas, getNotePause, items) {
       model.dial.needle.position.x = model.dial.from + needleAt * model.dial.width;
       model.tuner.rotation.y = -needleAt * 5;
       renderer.render(scene, camera);
-      const calm = !playing && noise === 0 && !signal && notes.length === 0 && !spin.held && spin.idle > 4;
+      const calm = !playing && noise === 0 && !signal && notes.length === 0 && bits.length === 0 && !broken && !spin.held && spin.idle > 4;
       plan(calm ? CALM_FPS : FPS);
     };
     wake();
@@ -483,5 +630,16 @@ export function createScene(canvas, getNotePause, items) {
     if (on) wake();
   }
 
-  return { change, run, grab, overKnob, resize, setVisible };
+  // Снимок для фото. Холст тут же возвращаем как был, поэтому на экране ничего не мигнёт
+  function shoot({ width, height }) {
+    aim({ width, height, y: 0.3, z: 7.6 });
+    renderer.render(scene, camera);
+    const copy = new OffscreenCanvas(width, height);
+    copy.getContext('2d').drawImage(canvas, 0, 0);
+    aim({ ...view, width: view.width / PIXEL, height: view.height / PIXEL });
+    renderer.render(scene, camera);
+    return copy;
+  }
+
+  return { change, run, grab, overKnob, poke, resize, setVisible, shoot };
 }

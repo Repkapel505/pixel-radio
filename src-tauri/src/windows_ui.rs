@@ -28,7 +28,7 @@ pub struct Place {
 /// Держит ли мышь радио, пропускает ли окно клики, видно ли его.
 /// top: верх окна и масштаб экрана. Помним их сами: спрашивать окно 30 раз в секунду дорого
 #[derive(Default)]
-pub struct Mouse { pub holding: AtomicBool, through: AtomicBool, moved: AtomicBool, visible: AtomicBool, top: Mutex<(i32, f64)> }
+pub struct Mouse { pub holding: AtomicBool, through: AtomicBool, moved: AtomicBool, visible: AtomicBool, top: Mutex<(i32, f64)>, #[cfg(windows)] handle: std::sync::atomic::AtomicIsize }
 
 // ---------- Место ----------
 /// Вернуть радио туда, где его оставили, если этот монитор ещё подключён. Иначе в правый нижний угол
@@ -142,19 +142,56 @@ fn set_visible(app: &AppHandle, on: bool) {
     let _ = app.emit_to("main", "visible", on);
 }
 
+#[cfg(windows)]
+fn show_directly(app: &AppHandle, on: bool) {
+    crate::shy::screen::show(app.state::<Mouse>().handle.load(Ordering::Relaxed), on);
+}
+
+#[cfg(not(windows))]
+fn show_directly(app: &AppHandle, on: bool) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = if on { window.show() } else { window.hide() };
+    }
+}
+
+/// Прячемся от игры сами. Окно остаётся в том же состоянии, что и после кнопки «Спрятать»
+pub fn put_away(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.hide();
+        show_directly(app, false);
+        set_visible(app, false);
+    }
+}
+
+#[cfg(windows)]
+pub fn screen_is_busy(app: &AppHandle) -> bool {
+    crate::shy::screen::is_busy(app.state::<Mouse>().handle.load(Ordering::Relaxed))
+}
+
+#[cfg(not(windows))]
+pub fn screen_is_busy(_: &AppHandle) -> bool {
+    false
+}
+
+/// Возвращаемся после игры: показываем окно, но фокус не забираем
+pub fn bring_back(app: &AppHandle) {
+    show_directly(app, true);
+    set_visible(app, true);
+}
+
 pub fn show_radio(app: &AppHandle) {
+    radio(app).shy.forget();
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.show();
+        show_directly(app, true);
         let _ = window.set_focus();
         set_visible(app, true);
     }
 }
 
 pub fn hide_radio(app: &AppHandle) {
-    if let Some(window) = app.get_webview_window("main") {
-        let _ = window.hide();
-        set_visible(app, false);
-    }
+    radio(app).shy.forget();
+    put_away(app);
 }
 
 pub fn toggle_radio(app: &AppHandle) {
@@ -199,6 +236,8 @@ pub fn open_radio(app: &AppHandle, place: &Place) -> tauri::Result<()> {
             _ => {}
         }
     });
+    #[cfg(windows)]
+    app.state::<Mouse>().handle.store(window.hwnd()?.0 as isize, Ordering::Relaxed);
     remember_top(app);
     set_visible(app, true);
     window.show()

@@ -1,4 +1,5 @@
 //! Инвентарь: считает, сколько ты слушаешь, и выдаёт предметы из data/items.json.
+use crate::settings::MODELS;
 use chrono::{DateTime, Datelike, Days, Local, Timelike};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -28,6 +29,14 @@ pub struct Data {
     pub streak: u32,
     pub best_streak: u32,
     pub signals: u32,
+    pub repairs: u32,        // починили кулаком
+    pub turns: u32,          // полные обороты рукой
+    pub photos: u32,
+    pub naps: u32,           // заснули под таймер
+    pub hides: u32,          // прятались от игр
+    pub stares: u32,         // долго смотрели радио в спину
+    pub models: Vec<String>, // какие корпуса видели
+    pub wrecks: Vec<String>, // какие корпуса разбили
     pub last_day: Option<String>,
     pub unlocked: Vec<String>,
     pub worn: Vec<String>,
@@ -68,6 +77,14 @@ impl Progress {
             "wallpapers" => d.wallpapers.len() as f64,
             "bestStreak" => d.best_streak.into(),
             "signals" => d.signals.into(),
+            "repairs" => d.repairs.into(),
+            "turns" => d.turns.into(),
+            "photos" => d.photos.into(),
+            "naps" => d.naps.into(),
+            "hides" => d.hides.into(),
+            "stares" => d.stares.into(),
+            "models" => d.models.len() as f64,
+            "wrecks" => d.wrecks.len() as f64,
             _ => 0.0,
         }
     }
@@ -111,6 +128,33 @@ impl Progress {
         if !self.data.wallpapers.iter().any(|w| w == key) {
             self.data.wallpapers.push(key.to_string());
         }
+        self.check()
+    }
+
+    /// Что сделали с радио: "repairs", "photos", "model:tv" или "wreck:tv". Незнакомое пропускаем
+    pub fn act(&mut self, what: &str) -> Vec<String> {
+        let d = &mut self.data;
+        let count = match what {
+            "repairs" => &mut d.repairs,
+            "turns" => &mut d.turns,
+            "photos" => &mut d.photos,
+            "naps" => &mut d.naps,
+            "hides" => &mut d.hides,
+            "stares" => &mut d.stares,
+            _ => {
+                let (list, model) = match what.split_once(':') {
+                    Some(("model", model)) => (&mut d.models, model),
+                    Some(("wreck", model)) => (&mut d.wrecks, model),
+                    _ => return Vec::new(),
+                };
+                // Нулевая модель это «под обои», отдельного корпуса у неё нет
+                if MODELS[1..].contains(&model) && !list.iter().any(|own| own == model) {
+                    list.push(model.to_string());
+                }
+                return self.check();
+            }
+        };
+        *count = count.saturating_add(1);
         self.check()
     }
 
@@ -207,6 +251,36 @@ mod tests {
         let again: Value = serde_json::to_value(&p.data).unwrap();
         assert_eq!(again["lastDay"], "2026-12-2");
         assert_eq!(again["nightSeconds"], 5112.6);
+    }
+
+    #[test]
+    fn actions_give_items() {
+        let mut p = Progress::default();
+        assert!((0..4).all(|_| p.act("photos").is_empty()));
+        assert_eq!(p.act("photos"), ["polaroid"]);
+        assert!(p.act("photos").is_empty(), "второй раз не дают");
+        assert_eq!(p.act("repairs"), ["patch"]);
+        assert_eq!(p.act("stares"), ["googly"]);
+        // Один и тот же корпус считается раз, выдуманный не считается
+        for model in ["tv", "tv", "auto", "robot", ""] {
+            assert!(p.act(&format!("model:{model}")).is_empty());
+        }
+        assert_eq!(p.data.models, ["tv"]);
+        let fresh: Vec<String> = MODELS[1..].iter().flat_map(|m| p.act(&format!("model:{m}"))).collect();
+        assert_eq!(fresh, ["rainbow"]);
+        let fresh: Vec<String> = MODELS.iter().flat_map(|m| p.act(&format!("wreck:{m}"))).collect();
+        assert_eq!((fresh, p.data.wrecks.len()), (vec!["hammer".to_string()], 5));
+        p.act("seconds");
+        assert_eq!(p.data.seconds, 0.0);
+    }
+
+    #[test]
+    fn every_item_can_be_earned() {
+        let known = ["tracks", "seconds", "nightSeconds", "wallpapers", "bestStreak", "signals", "repairs", "turns", "photos", "naps", "hides", "stares", "models", "wrecks"];
+        for item in ITEMS.iter() {
+            assert!(known.contains(&item.stat.as_str()) && item.need > 0.0, "{}", item.id);
+        }
+        assert!(ITEMS.iter().filter(|i| i.stat == "models" || i.stat == "wrecks").all(|i| i.need <= (MODELS.len() - 1) as f64));
     }
 
     #[test]

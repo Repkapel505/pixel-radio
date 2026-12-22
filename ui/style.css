@@ -93,17 +93,17 @@ svg { width: 18px; height: 18px; fill: currentColor; shape-rendering: crispEdges
 
 .text { margin-top: 6px; padding: 6px 8px; overflow: hidden; overflow-wrap: anywhere; white-space: pre-line; }
 
-/* Инвентарь: ряд предметов и описание под ним */
+/* Инвентарь: два ряда предметов и описание под ними */
 .bag { margin: 6px 6px 0; overflow: hidden; }
 .bag[hidden], .text[hidden] { display: none; }
-#items { display: flex; justify-content: space-between; gap: 2px; }
-.item { flex: 0 1 39px; min-width: 0; height: 39px; border: 2px solid; border-color: var(--dark-edge) var(--light-edge) var(--light-edge) var(--dark-edge); background: var(--deep); }
+#items { display: grid; grid-template-columns: repeat(9, 1fr); gap: 1px 2px; }
+.item { min-width: 0; height: 22px; border: 2px solid; border-color: var(--dark-edge) var(--light-edge) var(--light-edge) var(--dark-edge); background: var(--deep); }
 .item[aria-pressed='true'] { border-color: var(--accent); background: var(--light-edge); }
-.item canvas { display: block; width: 27px; height: 27px; margin: auto; image-rendering: pixelated; }
-#about { padding: 4px 2px 0; white-space: pre-line; }
+.item canvas { display: block; width: 18px; height: 18px; margin: auto; image-rendering: pixelated; }
+#about { padding: 0 2px; white-space: pre-line; }
 #lock { margin: -4px 8px 0 0; color: var(--dim); }
 #lock.open { display: none; }
-#bagButton.fresh { color: var(--ink); background: var(--light-edge); }
+:is(#bagButton, #gear).fresh { color: var(--ink); background: var(--light-edge); }
 
 /* Дневник занимает место радио и текста */
 .loud { grid-row: 4; }
@@ -165,6 +165,6 @@ svg { width: 18px; height: 18px; fill: currentColor; shape-rendering: crispEdges
 .mini .panel { inset: 56px 4px 4px; grid-template: 26px 132px 1fr / 48px 1fr; }
 .mini .bar, .mini .stage { grid-column: 1 / -1; }
 .mini .bar button { width: 24px; height: 26px; }
-.mini #gear, .mini #bagButton, .mini #journalButton, .mini #sleep, .mini .bag, .mini .text, .mini #mute, .mini #percent, .mini .slot, .mini .gap, .mini [data-command='prev'], .mini [data-command='next'] { display: none; }
+.mini #gear, .mini #bagButton, .mini #journalButton, .mini #photo, .mini #sleep, .mini .bag, .mini .text, .mini #mute, .mini #percent, .mini .slot, .mini .gap, .mini [data-command='prev'], .mini [data-command='next'] { display: none; }
 .mini .controls { grid-area: 3 / 1; }
 .mini .loud { --cell: 7px; grid-area: 3 / 2; padding: 0; }

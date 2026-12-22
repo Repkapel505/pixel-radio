@@ -29,6 +29,7 @@ fn init(app: AppHandle) -> Value {
         "busyKeys": r.busy_keys,
         "sleep": r.sleep.minutes_left(now()),
         "mini": r.mini,
+        "update": r.update,
         "visible": windows_ui::is_visible(&app),
     })
 }
@@ -82,6 +83,23 @@ fn copy(app: AppHandle, text: String) {
 }
 
 #[tauri::command(async)]
+fn photo(app: AppHandle, data: String) -> &'static str {
+    let saved = crate::photo::save(&app, &data);
+    if saved != "none" {
+        app::act(&app, "photos");
+    }
+    saved
+}
+
+/// Окно сообщает только о том, что видно ему одному. Фото, сон и прятки программа считает сама
+#[tauri::command(async)]
+fn act(app: AppHandle, what: String) {
+    if matches!(what.as_str(), "repairs" | "turns" | "stares") || what.starts_with("model:") || what.starts_with("wreck:") {
+        app::act(&app, &what);
+    }
+}
+
+#[tauri::command(async)]
 fn signal(app: AppHandle) {
     let fresh = radio(&app).progress.catch_signal();
     app::reward(&app, &fresh);
@@ -98,6 +116,7 @@ fn wear(app: AppHandle, id: String) {
 #[tauri::command(async)]
 fn open(app: AppHandle, source: String) {
     let link = match source.as_str() {
+        "update" => crate::updates::PAGE,
         "spotify" => "spotify:",
         "browser" if cfg!(target_os = "macos") => "music://",
         "browser" => "https://soundcloud.com/discover",
@@ -177,7 +196,7 @@ fn pick_folder(app: AppHandle) -> Value {
 
 pub fn all() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
     tauri::generate_handler![
-        init, command, volume, sleep, journal, copy, signal, wear, open, set_mini, hold, toggle_pin, hide, quit, open_settings, settings,
+        init, command, volume, sleep, journal, copy, photo, act, signal, wear, open, set_mini, hold, toggle_pin, hide, quit, open_settings, settings,
         change_settings, pause_hotkeys, pick_folder
     ]
 }

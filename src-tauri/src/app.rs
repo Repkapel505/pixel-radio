@@ -1,6 +1,6 @@
 //! Общее состояние радио и всё, что меняет его со временем: музыка, обои, часы.
 use crate::media::{Command, Media, Session};
-use crate::{audio, commands, hotkeys, journal::Journal, lang, only_one::OnlyOne, progress::Progress, settings::Settings, sleep::Sleep, store::Store, tray, wallpaper, windows_ui};
+use crate::{audio, commands, hotkeys, journal::Journal, lang, only_one::OnlyOne, progress::Progress, settings::Settings, shy::{Move, Shy}, sleep::Sleep, store::Store, tray, updates, wallpaper, windows_ui};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::sync::{Mutex, MutexGuard};
@@ -19,6 +19,8 @@ pub struct Radio {
     pub sleep_shown: i64,
     pub busy_keys: Vec<String>,
     pub mini: bool,
+    pub shy: Shy,
+    pub update: Option<String>, // вышла версия новее нашей
     only_one: OnlyOne,
 }
 
@@ -101,6 +103,12 @@ pub fn reward(app: &AppHandle, fresh: &[String]) {
     let _ = app.emit("progress", view);
 }
 
+/// С радио что-то сделали: за это тоже дают предметы
+pub fn act(app: &AppHandle, what: &str) {
+    let fresh = radio(app).progress.act(what);
+    reward(app, &fresh);
+}
+
 fn count_listening(app: &AppHandle, elapsed: f64) {
     let fresh = {
         let mut r = radio(app);
@@ -131,6 +139,24 @@ pub fn show_sleep(app: &AppHandle) {
     let _ = app.emit("sleep", minutes);
 }
 
+/// Уступаем экран игре и возвращаемся после неё
+fn step_aside(app: &AppHandle) {
+    let (busy, visible) = (windows_ui::screen_is_busy(app), windows_ui::is_visible(app));
+    let step = {
+        let mut r = radio(app);
+        let enabled = r.settings.hide_in_games;
+        r.shy.tick(busy, visible, enabled)
+    };
+    match step {
+        Some(Move::Hide) => {
+            windows_ui::put_away(app);
+            act(app, "hides");
+        }
+        Some(Move::Show) => windows_ui::bring_back(app),
+        None => {}
+    }
+}
+
 /// Раз в секунду таймер сна и место окна, раз в 5 секунд счёт музыки, раз в минуту сохранение
 fn start_clock(app: AppHandle) {
     std::thread::spawn(move || {
@@ -142,8 +168,12 @@ fn start_clock(app: AppHandle) {
                 let playing = r.sessions.iter().find(|s| s.playing).cloned();
                 r.sleep.tick(playing.as_ref(), now())
             };
+            if commands.iter().any(|command| matches!(command, Command::Pause(_))) {
+                act(&app, "naps");
+            }
             commands.into_iter().for_each(|command| send(&app, command));
             show_sleep(&app);
+            step_aside(&app);
             if windows_ui::is_visible(&app) {
                 windows_ui::remember_top(&app);
             }
@@ -198,6 +228,8 @@ pub fn view_settings(app: &AppHandle) -> Value {
         "wallpaper": r.wallpaper,
         "packaged": packaged,
         "login": login,
+        "version": env!("CARGO_PKG_VERSION"),
+        "update": r.update,
     })
 }
 
@@ -299,6 +331,8 @@ pub fn run() {
                 sleep_shown: 0,
                 busy_keys: Vec::new(),
                 mini: place.mini,
+                shy: Shy::default(),
+                update: None,
                 only_one: OnlyOne::default(),
             })));
             app.manage(store);
@@ -311,6 +345,7 @@ pub fn run() {
             windows_ui::open_radio(&app, &place)?;
             wallpaper::start(app.clone());
             start_clock(app.clone());
+            updates::start(app.clone());
             crate::check::start(&app);
             start_frames(app, audio::start());
             Ok(())

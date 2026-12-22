@@ -26,6 +26,8 @@ select, input:not([type='range'], [type='checkbox']) {
 }
 select { min-width: 190px; }
 input[type='number'] { width: 64px; }
+#update .line { justify-content: space-between; color: var(--accent); }
+.mac #hotkeys input { width: 236px; }
 #hotkeys input { width: 190px; text-align: center; cursor: pointer; }
 #hotkeys input.busy { border-color: #d8341f; }
 :is(select, input):focus-visible { outline: 2px solid var(--accent); outline-offset: 0; }

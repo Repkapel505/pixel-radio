@@ -3,7 +3,7 @@ use serde::Serialize;
 use serde_json::Value;
 use std::collections::BTreeMap;
 
-pub const MODELS: [&str; 4] = ["auto", "boombox", "tube", "walkie"];
+pub const MODELS: [&str; 6] = ["auto", "boombox", "tube", "walkie", "tv", "player"];
 const HOTKEYS: [(&str, &str); 6] = [
     ("toggle", "Control+Alt+P"),
     ("next", "Control+Alt+."),
@@ -26,6 +26,8 @@ pub struct Settings {
     pub signal_once_in: u32,          // редкое событие: раз в столько треков, 0 выключает
     pub only_one: bool,               // новый источник ставит прежний на паузу
     pub always_on_top: bool,
+    pub hide_in_games: bool,          // прятаться, когда игра или видео на весь экран
+    pub check_updates: bool,          // раз в сутки спрашивать GitHub о новой версии
     pub wallpaper_source: String,     // auto: Wallpaper Engine, если запущен; system: всегда обои системы
     pub wallpaper_engine_path: Option<String>, // None: найти самим
     pub hotkeys: BTreeMap<String, String>,
@@ -68,6 +70,8 @@ impl Settings {
             signal_once_in: number(input.get("signalOnceIn"), 0.0, 100_000.0, 100.0).round() as u32,
             only_one: input.get("onlyOne") != Some(&Value::Bool(false)),
             always_on_top: input.get("alwaysOnTop") != Some(&Value::Bool(false)),
+            hide_in_games: input.get("hideInGames") != Some(&Value::Bool(false)),
+            check_updates: input.get("checkUpdates") != Some(&Value::Bool(false)),
             wallpaper_source: one_of(input.get("wallpaperSource"), &["auto", "system"]),
             wallpaper_engine_path: input.get("wallpaperEnginePath").and_then(Value::as_str).filter(|p| !p.is_empty()).map(String::from),
             hotkeys: HOTKEYS
@@ -130,5 +134,6 @@ mod tests {
         let old = r#"{"language":"auto","model":"walkie","sensitivity":2,"noteEverySeconds":[1.5,5],"hiss":0.02,"calm":false,"night":[0,6],"signalOnceIn":100,"onlyOne":true,"alwaysOnTop":true,"wallpaperSource":"auto","wallpaperEnginePath":null,"hotkeys":{"toggle":"Control+Alt+P"}}"#;
         let s = Settings::clean(&serde_json::from_str(old).unwrap());
         assert_eq!((s.model.as_str(), s.sensitivity, s.night), ("walkie", 2.0, Some([0, 6])));
+        assert!(s.hide_in_games && s.check_updates);
     }
 }

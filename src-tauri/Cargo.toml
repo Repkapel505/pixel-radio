@@ -1,6 +1,6 @@
 [package]
 name = "pixel-radio"
-version = "0.3.0"
+version = "0.4.0"
 description = "A PS1-style radio for your desktop that matches your wallpaper"
 authors = ["repkapel505"]
 license = "MIT"
@@ -31,7 +31,7 @@ windows-future = "0.3"
 windows = { version = "0.62", features = [
   "Foundation", "Foundation_Collections", "Media_Control", "Storage_Streams",
   "Win32_Foundation", "Win32_Media_Audio", "Win32_System_Com",
-  "Win32_System_Diagnostics_ToolHelp", "Win32_UI_WindowsAndMessaging",
+  "Win32_Graphics_Gdi", "Win32_System_Diagnostics_ToolHelp", "Win32_UI_WindowsAndMessaging",
 ] }
 
 # Маленький и быстрый exe важнее скорости сборки

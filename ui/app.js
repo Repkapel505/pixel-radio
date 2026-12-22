@@ -4,6 +4,7 @@ import { createBeat } from './beat.js';
 import { drawIcon } from './icons.js';
 import { createListener } from './listen.js';
 import { loadImage, makePalette } from './palette.js';
+import { drawPhoto, FRAME } from './photo.js';
 import { createStatic } from './static.js';
 import { createText, translatePage } from './text.js';
 
@@ -17,7 +18,12 @@ translatePage(t, start.language);
 await document.fonts.load("20px 'Tiny5'", 'aя');
 let { settings } = start;
 const mac = start.platform === 'darwin';
-const scene = createScene($('scene'), () => settings.noteEverySeconds, start.items);
+const reported = new Set(); // о каждом корпусе хватит сказать раз
+const scene = createScene($('scene'), () => settings.noteEverySeconds, start.items, (what) => {
+  if (what.startsWith('model:') && reported.has(what)) return;
+  reported.add(what);
+  radio.act(what);
+}, () => settings.calm);
 const air = createStatic(() => settings.hiss);
 if (mac) {
   $('browser').textContent = 'Music';
@@ -34,11 +40,11 @@ let notice = null;
 let noticeTimer;
 
 // Сообщение вместо названия трека, на несколько секунд
-function notify(text) {
+function notify(text, lasts = 5000) {
   clearTimeout(noticeTimer);
   notice = text;
   render();
-  noticeTimer = setTimeout(() => { notice = null; render(); }, 5000);
+  noticeTimer = setTimeout(() => { notice = null; render(); }, lasts);
 }
 
 // Своё радио ставим по выбору, иначе берём то, что звучит
@@ -113,12 +119,15 @@ function catchSignal() {
 
 const covers = start.covers;
 let coverShown = null;
+let coverImage = null;
 async function showCover() {
   const src = covers[current()?.id] ?? null;
   if (src === coverShown) return;
   coverShown = src;
   const image = src && await loadImage(src).catch(() => null);
-  if (src === coverShown) scene.change({ cover: image }); // пока грузилась, мог начаться другой трек
+  if (src !== coverShown) return; // пока грузилась, мог начаться другой трек
+  coverImage = image;
+  scene.change({ cover: image });
 }
 
 function describe(session) {
@@ -193,11 +202,13 @@ function setVolume(value) {
 const changeVolume = (delta) => setVolume((volumeOf(current()) ?? 0) + delta);
 
 // ---------- Обои ----------
+let dressed = {}; // текущие обои и цвета, нужны для фото
 async function dress(wallpaper, announce) {
   const image = wallpaper && await loadImage(wallpaper.image);
   const palette = makePalette(image ?? new OffscreenCanvas(1, 1));
   for (const [name, value] of Object.entries(palette.css)) document.documentElement.style.setProperty(name, value);
   scene.change({ palette, image });
+  dressed = { image, colors: palette.css };
 
   // Фон осмотра: те же обои, крупным пикселем и в темноте
   const { width, height } = $('backdrop');
@@ -211,6 +222,25 @@ async function dress(wallpaper, announce) {
   }
   if (announce && wallpaper) notify(t('newWallpaper', { title: wallpaper.system ? t('desktop') : wallpaper.title ?? t('untitled') }));
 }
+
+// ---------- Фото на память ----------
+$('photo').onclick = async () => {
+  $('photo').disabled = true; // двойной клик сделал бы два снимка
+  const session = current();
+  const saved = await radio.photo(drawPhoto({
+    ...dressed,
+    frame: scene.shoot(FRAME),
+    cover: coverImage,
+    dark: document.body.classList.contains('night'),
+    title: session?.title || t('radio'),
+    artist: session?.artist ?? '',
+    icons: start.items.filter((item) => bag.worn.includes(item.id)).map((item) => item.icon),
+  })).catch(() => 'none');
+  $('photo').disabled = false;
+  notify(saved === 'both' ? t('photoBoth', { keys: mac ? 'Command + V' : 'Ctrl + V' })
+    : saved === 'file' ? t('photoFile')
+      : saved === 'clipboard' ? t('photoClipboard') : t('photoFailed'));
+};
 
 // ---------- Инвентарь ----------
 let bag = start.progress;
@@ -399,7 +429,28 @@ scene.run((dt) => {
 scene.setVisible(!hidden);
 radio.onVisible((on) => { hidden = !on; scene.setVisible(on); });
 
+// Новичку рассказываем, что тут к чему, пока радио не услышит первый трек.
+// Начал бить радио: замолкаем, чтобы не перебивать сообщения об ударах
+let guiding = true;
+function guide() {
+  const lines = [t('guide.spin'), t('guide.knob'), t('guide.bag')];
+  if (!current()?.playing) lines.unshift(t(mac ? 'guide.musicMac' : 'guide.music'));
+  const next = () => {
+    if (!guiding || bag.values.bolt > 0 || !lines.length) return;
+    notify(lines.shift(), 7500);
+    setTimeout(next, 8000);
+  };
+  next();
+}
+function showUpdate(version) {
+  $('gear').classList.add('fresh');
+  $('gear').title = t('newVersion', { version });
+  notify(`${t('newVersion', { version })}\n${t('newVersionWhere')}`, 10000);
+}
 if (start.busyKeys.length) notify(t('keysTaken'));
+else if (start.update) showUpdate(start.update);
+if (bag.values.bolt === 0) setTimeout(guide, start.busyKeys.length ? 5500 : 1500);
+radio.onUpdate(showUpdate);
 
 radio.onCover(({ id, image }) => { covers[id] = image; showCover(); });
 radio.onHotkey((action) => {
@@ -433,9 +484,11 @@ $('quit').onclick = () => radio.quit();
 const stage = $('stage');
 let grabbedAt = null;
 let onKnob = false;
+let moved = 0; // сколько проехала мышь: чуть-чуть значит тычок
 stage.onpointerdown = (event) => {
   stage.setPointerCapture(event.pointerId);
   grabbedAt = { x: event.clientX, y: event.clientY };
+  moved = 0;
   onKnob = scene.overKnob(event.clientX, event.clientY);
   if (!onKnob) scene.grab.start();
 };
@@ -445,9 +498,21 @@ stage.onpointermove = (event) => {
     return;
   }
   const [dx, dy] = [event.clientX - grabbedAt.x, event.clientY - grabbedAt.y];
+  moved += Math.abs(dx) + Math.abs(dy);
   if (onKnob) changeVolume((dx - dy) / 150); // вверх и вправо громче
   else scene.grab.move(dx, dy);
   grabbedAt = { x: event.clientX, y: event.clientY };
+};
+// Короткий клик по корпусу это удар. От пятнадцати радио разваливается, ещё семь его чинят
+stage.onpointerup = (event) => {
+  if (!grabbedAt || onKnob || moved >= 5) return;
+  const result = scene.poke(event.clientX, event.clientY);
+  if (!result) return;
+  guiding = false;
+  air.knock(result === 'broken' ? 1 : 0.25);
+  if (result === 'warning') notify(t('hit.warning'));
+  if (result === 'broken') notify(t('hit.broken'), 8000);
+  if (result === 'fixed') notify(t('hit.fixed'));
 };
 stage.onlostpointercapture = () => { grabbedAt = null; if (!onKnob) scene.grab.end(); };
 // Тачпад шлёт много мелких событий, поэтому копим их до одного щелчка колёсика

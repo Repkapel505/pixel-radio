@@ -12,12 +12,14 @@ const t = createText(view.texts);
 translatePage(t, view.language);
 document.title = t('settingsTitle');
 const mac = view.platform === 'darwin';
-if (mac) document.querySelector('label:has(#onlyOne) small').textContent = t('onlyOneHintMac');
-// На маке сочетания пишут значками и без плюсов: ⌃⌥P
-const MAC_KEYS = { Control: '⌃', Alt: '⌥', Shift: '⇧', Super: '⌘' };
-const pretty = (keys) => (mac
-  ? keys.split('+').map((key) => MAC_KEYS[key] ?? key).join('')
-  : keys.replace('Control', 'Ctrl').replace('Super', 'Win').replaceAll('+', ' + ')) || t('off');
+document.body.classList.toggle('mac', mac);
+if (mac) {
+  document.querySelector('label:has(#onlyOne) small').textContent = t('onlyOneHintMac');
+  $('hotkeysHint').textContent = t('hotkeysHintMac');
+}
+// Клавиши зовём так, как они подписаны на клавиатуре. Значков ⌃⌥ нет в пиксельном шрифте, и знают их не все
+const NAMES = mac ? { Alt: 'Option', Super: 'Command' } : { Control: 'Ctrl', Super: 'Win' };
+const pretty = (keys) => keys.split('+').map((key) => NAMES[key] ?? key).join(' + ') || t('off');
 
 async function change(patch) {
   view = await radio.changeSettings(patch);
@@ -47,6 +49,12 @@ function draw() {
   $('folder').textContent = view.engineFolder ? `\u2066${view.engineFolder}\u2069` : t('engineMissing');
   $('folder').title = view.engineFolder ?? '';
   $('alwaysOnTop').checked = s.alwaysOnTop;
+  $('gamesLine').hidden = mac; // там полный экран и так живёт отдельно
+  $('hideInGames').checked = s.hideInGames;
+  $('checkUpdates').checked = s.checkUpdates;
+  $('version').textContent = `Pixel Radio ${view.version}`;
+  $('update').hidden = !view.update;
+  $('updateText').textContent = t('newVersion', { version: view.update });
   $('loginLine').hidden = !view.packaged;
   $('login').checked = view.login;
   $('sensitivity').value = s.sensitivity;
@@ -69,7 +77,7 @@ function draw() {
     const busy = view.busyKeys.includes(keys);
     field.value = pretty(keys);
     field.classList.toggle('busy', busy);
-    field.title = busy ? t('keyTaken') : '';
+    field.title = busy ? t('keyTaken') : field.value; // длинное сочетание в поле не влезает
   }
 }
 
@@ -98,7 +106,7 @@ for (const action of ACTIONS) {
 }
 
 for (const id of ['language', 'model', 'wallpaperSource']) $(id).onchange = () => change({ [id]: $(id).value });
-for (const id of ['alwaysOnTop', 'calm', 'onlyOne']) $(id).onchange = () => change({ [id]: $(id).checked });
+for (const id of ['alwaysOnTop', 'hideInGames', 'checkUpdates', 'calm', 'onlyOne']) $(id).onchange = () => change({ [id]: $(id).checked });
 for (const id of ['sensitivity', 'hiss']) $(id).oninput = () => change({ [id]: Number($(id).value) });
 $('notes').onchange = () => change({ noteEverySeconds: JSON.parse($('notes').value) });
 $('signals').onchange = () => change({ signalOnceIn: $('signals').checked ? 100 : 0 });
@@ -106,6 +114,7 @@ $('nightOn').onchange = () => change({ night: $('nightOn').checked ? [0, 6] : nu
 for (const id of ['nightFrom', 'nightTo']) $(id).onchange = () => change({ night: [$('nightFrom').valueAsNumber, $('nightTo').valueAsNumber] });
 $('login').onchange = () => change({ login: $('login').checked });
 $('pick').onclick = async () => { view = await radio.pickFolder(); draw(); };
+$('download').onclick = () => radio.open('update');
 $('form').onsubmit = (event) => event.preventDefault();
 
 async function dress(wallpaper) {
@@ -113,6 +122,7 @@ async function dress(wallpaper) {
   for (const [name, value] of Object.entries(palette.css)) document.documentElement.style.setProperty(name, value);
 }
 radio.onWallpaper(dress);
+radio.onUpdate(async () => { view = await radio.settings(); draw(); });
 radio.onSettings(async () => { view = await radio.settings(); draw(); }); // булавку могли нажать на самом радио
 if (mac) $('wallpaperSource').parentElement.hidden = true;
 await dress(view.wallpaper);
