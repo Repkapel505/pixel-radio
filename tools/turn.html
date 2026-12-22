@@ -1,0 +1,33 @@
+<!doctype html><meta charset=utf-8><canvas id=c></canvas><script type=module>
+const log = (text, where = '/log') => fetch(where, { method: 'POST', body: String(text) });
+onerror = (event, source, line) => log(`${event} ${line}`, '/error');
+onunhandledrejection = (event) => log(event.reason?.stack, '/error');
+const q = new URLSearchParams(location.search); const mini = q.get('view') !== 'full';
+// Время и кадры ведём сами: один кадр на один градус, без гонок
+let now = 1000; const jobs = []; performance.now = () => now; window.setTimeout = (f) => { jobs.push(f); return 1; }; window.clearTimeout = () => { jobs.length = 0; }; window.requestAnimationFrame = (f) => { jobs.push(() => f(now)); return 1; };
+const step = (ms = 0.01) => { now += ms; for (const j of jobs.splice(0)) j(); for (const j of jobs.splice(0, 1)) j(); };
+const { createScene } = await import('/scene.js'); const items = await (await fetch('/data/items.json')).json();
+const c = document.getElementById('c'); const s = createScene(c, () => [99, 999], items, () => {}, () => true); s.resize(mini ? 'mini' : 'full');
+const palette = { body: '#3d5f66', bodyDark: '#101c20', metal: '#9aa5a5', accent: '#6fc3d0', ink: '#ffffff', wear: 0.5, mood: 'player' };
+const art = new OffscreenCanvas(64, 64); { const g = art.getContext('2d'); g.fillStyle = '#e8e8ee'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#3aa6d8'; g.fillRect(18, 18, 14, 12); g.fillStyle = '#c33'; g.fillRect(6, 6, 6, 6); g.fillStyle = '#222'; g.fillRect(48, 4, 10, 56); }
+s.change({ palette, cover: art, model: q.get('model'), worn: new Set(q.get('worn') === 'all' ? items.map((i) => i.id) : (q.get('worn') || '').split(',')) });
+s.run(() => ({ playing: false, progress: 0.4, volume: 0.3, bass: Number(q.get('bass') || 0), mid: 0, high: 0, hit: false, noise: 0, dark: false, signal: false }));
+if (q.get('broken')) { for (let i = 0; i < 5; i++) step(); for (let i = 0; i < 15; i++) s.poke(mini ? 104 : 180, mini ? 150 : 250); for (let i = 0; i < 60; i++) step(33); }
+s.grab.start(); s.grab.move(0, Number(q.get('tilt') || 0) / 0.012);
+const [w, h] = [c.width, c.height]; const Z = mini ? 3 : 2; const crop = mini ? [104, 120, 0] : [180, 215, 0]; const cols = 6;
+const from = Number(q.get('from') || 0), turn = Number(q.get('turn') || 360), win = turn / 12;
+const grab = () => { const o = new OffscreenCanvas(w, h); const g = o.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#26343a'; g.fillRect(0, 0, w, h); g.drawImage(c, 0, 0); return g.getImageData(0, 0, w, h); };
+const out = new OffscreenCanvas(crop[0] * Z * cols, crop[1] * Z * 4); const x = out.getContext('2d'); x.imageSmoothingEnabled = false;
+for (let i = 0; i < 5; i++) step(); s.grab.move(from * Math.PI / 180 / 0.012, 0);
+const diff = (a, b, i) => Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]);
+let total = 0; const per = [];
+for (let k = 0; k < 12; k++) {
+  const f = []; for (let d = 0; d < win; d++) { step(); step(); f.push(grab()); s.grab.move(Math.PI / 180 / 0.012, 0); }
+  const heat = new ImageData(w, h); let sum = 0;
+  for (let i = 0; i < w * h * 4; i += 4) { let n = 0; for (let t = 2; t < f.length; t++) if (diff(f[t].data, f[t - 1].data, i) > 150 && diff(f[t].data, f[t - 2].data, i) < 40) n++; sum += n; heat.data[i] = Math.min(255, n * 60); heat.data[i + 1] = n > 4 ? 200 : 0; heat.data[i + 3] = 255; }
+  per.push(sum); total += sum; const X = (k % cols) * crop[0] * Z, Y = Math.floor(k / cols) * 2 * crop[1] * Z;
+  for (const [im, dy] of [[f[win >> 1], 0], [heat, crop[1] * Z]]) { const o = new OffscreenCanvas(w, h); o.getContext('2d').putImageData(im, 0, 0); x.drawImage(o, 0, crop[2], crop[0], crop[1], X, Y + dy, crop[0] * Z, crop[1] * Z); }
+}
+await log('моргнуло ' + total + ' | по 30°: ' + per.join(' '));
+await fetch('/picture', { method: 'POST', body: await out.convertToBlob() });
+</script>

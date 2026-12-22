@@ -29,6 +29,8 @@ function createKit(mat, root) {
       add(facing(new THREE.CylinderGeometry(r * 1.15, r * 1.24, 0.1, 10)), mat.ring, x, y, z);
       const cone = add(new THREE.CircleGeometry(r, 10), mat.cone, x, y, z + 0.06);
       cone.userData.z = cone.position.z;
+      // Корпус за мембраной: без него на басах видно, что она висит в воздухе, а вылетевший динамик сзади пустой
+      add(facing(new THREE.CylinderGeometry(r, r, 0.2, 10)), mat.dark, 0, 0, -0.12, cone);
       return cone;
     },
     knob(r, x, y, z) {
@@ -44,9 +46,9 @@ function createKit(mat, root) {
       const needle = add(box(0.035, 0.24, 0.02), mat.needle, x, y, z + 0.06);
       return { needle, from: x - w / 2 + 0.03, width: w - 0.06 };
     },
-    // Окошко кассеты: тут живёт обложка
-    tape(w, h, x, y, z) {
-      add(box(w + 0.1, h + 0.12, 0.08), mat.dark, x, y, z);
+    // Окошко кассеты: тут живёт обложка. edge: насколько тёмная подложка шире картинки
+    tape(w, h, x, y, z, edge = 0.1) {
+      add(box(w + edge, h + edge, 0.08), mat.dark, x, y, z);
       add(new THREE.PlaneGeometry(w, h), mat.tape, x, y, z + 0.05);
     },
     antenna(length, thick, material, x, y, z, angle) {
@@ -55,7 +57,7 @@ function createKit(mat, root) {
       antenna.rotation.z = angle;
       antenna.userData.angle = angle;
       root.add(antenna);
-      add(new THREE.CylinderGeometry(thick * 0.7, thick, length, 5), material, 0, length / 2, 0, antenna);
+      add(new THREE.CylinderGeometry(thick * 0.85, thick, length, 5), material, 0, length / 2, 0, antenna);
       const tip = add(new THREE.IcosahedronGeometry(Math.max(0.06, thick), 0), mat.tip, 0, length + 0.02, 0, antenna);
       // Ночной колпак надет на самый кончик
       const cap = new THREE.Group();
@@ -136,9 +138,9 @@ const BUILDERS = {
     }
     add(box(2.62, 0.13, 0.18), mat.dark, 0, 1.22, -0.1);
     return {
-      cones, dial, volume, tuner, pop: 0.6, droop: 0.5,
-      ...kit.antenna(1.1, 0.035, mat.metal, 1.38, 0.8, -0.32, -0.32),
-      ...kit.gear({ patch: [-0.42, 0.27, 0.41], windup: [-1.5, 0.45, 0], polaroid: [0.78, 1.02, 0.12], googly: [0, 1.33, 0.02], hammer: [-0.72, 0.86, 0] }),
+      cones, dial, volume, tuner, pop: 0.6, droop: 0,
+      ...kit.antenna(0.78, 0.042, mat.metal, 1.38, 0.8, -0.32, -0.2),
+      ...kit.gear({ patch: [-0.42, 0.27, 0.41], windup: [-1.5, 0.45, 0], polaroid: [0.78, 1.02, 0.12], googly: [0, 1.33, 0.02], hammer: [-0.72, 0.86, 0.18] }),
       stickers: kit.stickers({ size: 0.32, x: 0, y: -0.64, z: 0.41 }, { size: 0.62, x: 1.51, y: -0.1 }),
     };
   },
@@ -163,8 +165,8 @@ const BUILDERS = {
     const volume = kit.knob(0.18, -0.9, -0.67, 0.53);
     const tuner = kit.knob(0.18, 0.9, -0.67, 0.53);
     return {
-      cones, dial, volume, tuner, pop: 0.75, droop: 0.6,
-      ...kit.antenna(0.9, 0.025, mat.metal, 1.05, 0.75, -0.35, -0.3),
+      cones, dial, volume, tuner, pop: 0.75, droop: 0.1,
+      ...kit.antenna(0.9, 0.04, mat.metal, 1.05, 0.75, -0.35, -0.3),
       ...kit.gear({ patch: [-0.5, -0.72, 0.46], windup: [-1.3, -0.25, 0], polaroid: [-1.12, 0.32, 0.48], googly: [0, 1.2, 0.48], hammer: [-0.66, 1.02, 0] }),
       stickers: kit.stickers({ size: 0.28, x: 0.52, y: -0.68, z: 0.46 }, { size: 0.62, x: 1.31, y: -0.32 }),
     };
@@ -198,7 +200,7 @@ const BUILDERS = {
     kit.body(2.7, 1.85, 0.7, 0, 0.05, 0.1);
     // Кинескоп сзади сужается: цилиндр с четырьмя гранями это усечённая пирамида
     add(new THREE.CylinderGeometry(0.85, 1.3, 0.6, 4, 1).rotateY(Math.PI / 4).rotateX(-Math.PI / 2).scale(1.28, 0.88, 1), mat.dark, 0, 0.05, -0.54);
-    kit.tape(1.62, 1.16, -0.4, 0.18, 0.46);
+    kit.tape(1.72, 1.27, -0.4, 0.18, 0.46, -0.1); // экран уходит под рамку, а подложка спрятана за ним: иначе по рамке бежит чёрный пунктир
     for (const [w, h, x, y] of [[1.78, 0.09, -0.4, 0.84], [1.78, 0.09, -0.4, -0.48], [0.09, 1.4, -1.28, 0.18], [0.09, 1.4, 0.48, 0.18]]) add(box(w, h, 0.12), mat.metal, x, y, 0.49);
     const volume = kit.knob(0.18, 0.95, 0.62, 0.52);
     const tuner = kit.knob(0.18, 0.95, 0.14, 0.52);
@@ -209,11 +211,11 @@ const BUILDERS = {
       leg.rotation.z = side * 0.25;
     }
     add(new THREE.CylinderGeometry(0.16, 0.24, 0.14, 8), mat.dark, 0, 1.04, 0);
-    const second = add(new THREE.CylinderGeometry(0.02, 0.03, 0.95, 5), mat.metal, -0.36, 1.45, 0);
+    const second = add(new THREE.CylinderGeometry(0.036, 0.042, 0.95, 5), mat.metal, -0.36, 1.45, 0);
     second.rotation.z = 0.72;
     return {
-      cones, dial, volume, tuner, screen: true, droop: 1.1, ears: second,
-      ...kit.antenna(0.95, 0.03, mat.metal, 0.05, 1.08, 0, -0.72),
+      cones, dial, volume, tuner, screen: true, droop: 0.55, ears: second,
+      ...kit.antenna(0.95, 0.042, mat.metal, 0.05, 1.08, 0, -0.72),
       ...kit.gear({ patch: [-1.22, 0.82, 0.56], windup: [-1.35, 0.1, 0.1], polaroid: [0.95, 1.2, 0.2], googly: [-0.4, 0.96, 0.5], hammer: [-1.05, 1.02, 0] }),
       stickers: kit.stickers({ size: 0.22, x: 0.57, y: -0.7, z: 0.46 }, { size: 0.5, x: 1.36, y: 0.1 }),
     };
@@ -233,7 +235,7 @@ const BUILDERS = {
     add(new THREE.TorusGeometry(1.32, 0.055, 4, 12, Math.PI).scale(1, 0.92, 1), mat.metal, 0, 0.1, -0.05);
     add(new THREE.TorusGeometry(1.34, 0.1, 4, 5, Math.PI * 0.4).rotateZ(Math.PI * 0.3).scale(1, 0.92, 1), mat.dark, 0, 0.1, -0.05);
     const cones = [-1.32, 1.32].map((x) => {
-      add(new THREE.CylinderGeometry(0.42, 0.36, 0.2, 10).rotateX(Math.PI / 2), mat.dark, x, 0, -0.08);
+      add(new THREE.CylinderGeometry(0.38, 0.34, 0.2, 10).rotateX(Math.PI / 2), mat.dark, x, 0, -0.1);
       return kit.speaker(0.33, x, 0, 0.06);
     });
     // Плёнка, которая вываливается из разбитого плеера
@@ -249,10 +251,13 @@ const BUILDERS = {
     }
     // Провод от левого наушника к корпусу
     for (const [w, h, x, y] of [[0.04, 0.95, -1.32, -0.85], [0.95, 0.04, -0.86, -1.32], [0.04, 0.2, -0.4, -1.23]]) add(box(w, h, 0.04), mat.dark, x, y, 0);
+    // Антенна отклонена назад, а молоток стоит спереди: иначе они протыкали дужку
+    const mast = kit.antenna(0.6, 0.04, mat.metal, 0.5, 0.75, -0.15, -0.2);
+    mast.antenna.rotation.x = -0.6;
     return {
       cones, dial, volume, tuner, droop: 0.4, ribbon,
-      ...kit.antenna(0.5, 0.03, mat.metal, 0.5, 0.75, -0.1, -0.2),
-      ...kit.gear({ patch: [-0.5, -1, 0.26], windup: [-0.71, -0.55, 0], polaroid: [-0.6, 0.72, 0.28], googly: [0, 1.32, 0.08], hammer: [0.05, 0.82, -0.05] }),
+      ...mast,
+      ...kit.gear({ patch: [-0.5, -1, 0.26], windup: [-0.71, -0.55, 0], polaroid: [-0.6, 0.72, 0.28], googly: [0, 1.32, 0.08], hammer: [-0.45, 0.82, 0.15] }),
       stickers: kit.stickers({ size: 0.24, x: 0, y: -0.86, z: 0.26 }, { size: 0.42, x: 0.72, y: -0.72 }),
     };
   },

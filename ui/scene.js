@@ -36,9 +36,21 @@ function ps1(material) {
       .replace('void main() {', `varying float vW;
         float bayer2(vec2 p) { p = floor(p); return fract(p.x / 2.0 + p.y * p.y * 0.75); }
         float bayer4(vec2 p) { return bayer2(p * 0.5) * 0.25 + bayer2(p); }
+        // Пиксель экрана показывает среднее по всему кусочку рисунка под ним, 4 на 4 точки.
+        // С одной точкой при вращении выпадали то одни детали, то другие, и всё мерцало
+        vec4 calmTexel(sampler2D image, vec2 uv) {
+          vec2 dx = dFdx(uv), dy = dFdy(uv);
+          vec4 sum = vec4(0.0);
+          for (int i = 0; i < 16; i++) {
+            vec2 at = (vec2(float(i % 4), float(i / 4)) - 1.5) / 4.0;
+            vec4 texel = textureLod(image, uv + dx * at.x + dy * at.y, 0.0);
+            sum += vec4(texel.rgb * texel.a, texel.a);
+          }
+          return vec4(sum.rgb / max(sum.a, 0.001), sum.a / 16.0);
+        }
         void main() {`)
       .replace('#include <map_fragment>', `#ifdef USE_MAP
-          diffuseColor *= texture2D(map, vMapUv / vW);
+          diffuseColor *= calmTexel(map, vMapUv / vW);
         #endif`)
       .replace('#include <dithering_fragment>',
         'gl_FragColor.rgb = floor(gl_FragColor.rgb * 31.0 + bayer4(gl_FragCoord.xy)) / 31.0;');
@@ -132,6 +144,10 @@ export function createScene(canvas, getNotePause, items, onAct, isCalm) {
     tapeBrown: lit({ color: '#6b3f22' }),
     smoke: lit({ color: '#8b9294' }),
   };
+  // Вершины прыгают по пикселям, и под углом тонкая деталь проваливалась за ту, на которой лежит.
+  // Поэтому то, что лежит выше, в споре за пиксель получает фору. Она растёт с наклоном, как и сама ошибка
+  const layers = { dark: 0.7, plaster: 1, cone: 2, dial: 2, bolt: 2, skull: 2, paper: 2, tape: 3, needle: 3, black: 3 };
+  for (const [name, layer] of Object.entries(layers)) Object.assign(mat[name], { polygonOffset: true, polygonOffsetFactor: -layer });
   const rainbow = ['#e0452f', '#ff9a3c', '#ffd84a', '#7ddc5a', '#6fd6e8', '#c07bf0'].map((color) => lit({ color }));
 
   const radio = new THREE.Group();
@@ -291,7 +307,10 @@ export function createScene(canvas, getNotePause, items, onAct, isCalm) {
     fill(tex.cone, palette.bodyDark);
     ({ ctx } = tex.cone);
     ctx.fillStyle = palette.metal;
-    for (let y = 1; y < 48; y += 3) for (let x = (y % 2) + 1; x < 48; x += 3) ctx.fillRect(x, y, 1, 1);
+    // Дырочки 2 на 2: одиночные точки размером с пиксель экрана рябят при вращении
+    ctx.globalAlpha = 0.55;
+    for (let y = 1; y < 48; y += 4) for (let x = y % 8 === 1 ? 1 : 3; x < 48; x += 4) ctx.fillRect(x, y, 2, 2);
+    ctx.globalAlpha = 1;
     ctx.fillStyle = palette.accent;
     ctx.beginPath();
     ctx.arc(24, 24, 7, 0, Math.PI * 2);
@@ -568,8 +587,8 @@ export function createScene(canvas, getNotePause, items, onAct, isCalm) {
       moveBits(dt, broken);
       moveNotes(dt, playing && noise === 0 && !broken, hit, night);
       for (const cone of model.cones) {
-        cone.scale.setScalar(1 + bass * 0.13 + mid * 0.04);
-        cone.position.z = cone.userData.z + bass * 0.16 + wreck * (model.pop ?? 0) * (1 + Math.sin(time * 5) * 0.08);
+        cone.scale.setScalar(1 + bass * 0.09 + mid * 0.03); // больше нельзя: мембрана закроет ободок
+        cone.position.z = cone.userData.z + bass * 0.07 + wreck * (model.pop ?? 0) * (1 + Math.sin(time * 5) * 0.08);
         cone.rotation.x = wreck * (model.pop ?? 0) * 0.7;
       }
       model.springs.forEach((spring, i) => {
