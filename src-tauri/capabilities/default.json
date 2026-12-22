@@ -1,0 +1,6 @@
+{
+  "identifier": "default",
+  "description": "Окнам хватает событий и перетаскивания, всё остальное идёт через наши команды",
+  "windows": ["main", "settings"],
+  "permissions": ["core:event:default", "core:window:allow-start-dragging"]
+}

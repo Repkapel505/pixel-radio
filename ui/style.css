@@ -1,0 +1,170 @@
+@font-face {
+  font-family: 'Tiny5';
+  src: url('vendor/tiny5-cyrillic-400-normal.woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: 'Tiny5';
+  src: url('vendor/tiny5-latin-ext-400-normal.woff2');
+  unicode-range: U+0100-02BA, U+1E00-1E9F;
+}
+@font-face {
+  font-family: 'Tiny5';
+  src: url('vendor/tiny5-latin-400-normal.woff2');
+  unicode-range: U+0000-00FF, U+2000-206F;
+}
+
+/* Цвета приходят из обоев (palette.js), здесь только запасные */
+:root {
+  --ink: #dfe6e2;
+  --dim: #8fa09a;
+  --accent: #6fc7b2;
+  --panel: #18201f;
+  --deep: #0a0e0e;
+  --light-edge: #53625f;
+  --dark-edge: #050707;
+}
+
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; overflow: hidden; background: transparent; user-select: none; }
+body { font: 20px/23px 'Tiny5', 'Segoe UI', sans-serif; color: var(--ink); }
+
+.panel {
+  position: absolute;
+  inset: 104px 4px 4px;
+  display: grid;
+  grid-template: 30px 228px 1fr 32px 44px / minmax(0, 1fr); /* длинный текст не распирает окно */
+  background: var(--panel);
+  border: 2px solid;
+  border-color: var(--light-edge) var(--dark-edge) var(--dark-edge) var(--light-edge);
+  outline: 2px solid var(--dark-edge);
+}
+
+.bar { display: flex; align-items: center; padding-left: 8px; cursor: move; }
+.bar h1 { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: inherit; color: var(--dim); }
+.bar button { position: relative; z-index: 1; width: 26px; height: 30px; } /* выше сцены: антенна не закрывает кнопки */
+
+/* macOS: пиксельный светофор. Значки видны, когда мышь над кнопками, как в системе */
+.mac .bar { padding: 0 4px 0 6px; }
+.mac .bar h1 { margin-left: 8px; }
+.mac .bar :is(#quit, #hide, #size) { width: 20px; color: #0009; }
+.mac .bar :is(#quit, #hide, #size)::before {
+  content: '';
+  position: absolute;
+  inset: calc(50% - 6px) auto auto calc(50% - 6px);
+  width: 12px;
+  height: 12px;
+  background: var(--light);
+  clip-path: polygon(4px 0, 8px 0, 8px 2px, 10px 2px, 10px 4px, 12px 4px, 12px 8px, 10px 8px, 10px 10px, 8px 10px, 8px 12px, 4px 12px, 4px 10px, 2px 10px, 2px 8px, 0 8px, 0 4px, 2px 4px, 2px 2px, 4px 2px);
+}
+.mac #quit { --light: #ff5f57; }
+.mac #hide { --light: #febc2e; }
+.mac #size { --light: #28c840; }
+.mac .bar :is(#quit, #hide, #size) svg { position: relative; width: 9px; height: 9px; opacity: 0; }
+.mac .bar:has(:is(#quit, #hide, #size):is(:hover, :focus-visible)) :is(#quit, #hide, #size) svg { opacity: 1; }
+
+button { font: inherit; color: var(--dim); background: none; border: 0; padding: 0; cursor: pointer; }
+button:hover { color: var(--ink); }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+button[aria-pressed='true'] { color: var(--accent); }
+svg { width: 18px; height: 18px; fill: currentColor; shape-rendering: crispEdges; vertical-align: middle; }
+.bar svg { width: 9px; height: 9px; }
+
+/* Утопленные поля: свет сверху-слева, поэтому рамка вывернута */
+.stage, .text {
+  margin: 0 6px;
+  border: 2px solid;
+  border-color: var(--dark-edge) var(--light-edge) var(--light-edge) var(--dark-edge);
+  background: var(--deep);
+}
+.stage { overflow: hidden; cursor: grab; touch-action: none; }
+.stage:active { cursor: grabbing; }
+.stage.on-knob { cursor: ns-resize; }
+#backdrop { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+.stage { position: relative; }
+#snow { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; image-rendering: pixelated; }
+
+/* Ночью всё, кроме радио, уходит в тень */
+/* Затемняем детали по одной: фильтр на всей панели утащил бы кнопки под антенну */
+.panel, .panel > *, .bar > * { transition: filter 2s, background-color 2s; }
+.night .panel { background: color-mix(in srgb, var(--panel) 78%, #000); }
+.night .panel > :not(.bar), .night .bar > * { filter: brightness(.78); }
+.night #backdrop { opacity: .5; }
+
+.text { margin-top: 6px; padding: 6px 8px; overflow: hidden; overflow-wrap: anywhere; white-space: pre-line; }
+
+/* Инвентарь: ряд предметов и описание под ним */
+.bag { margin: 6px 6px 0; overflow: hidden; }
+.bag[hidden], .text[hidden] { display: none; }
+#items { display: flex; justify-content: space-between; gap: 2px; }
+.item { flex: 0 1 39px; min-width: 0; height: 39px; border: 2px solid; border-color: var(--dark-edge) var(--light-edge) var(--light-edge) var(--dark-edge); background: var(--deep); }
+.item[aria-pressed='true'] { border-color: var(--accent); background: var(--light-edge); }
+.item canvas { display: block; width: 27px; height: 27px; margin: auto; image-rendering: pixelated; }
+#about { padding: 4px 2px 0; white-space: pre-line; }
+#lock { margin: -4px 8px 0 0; color: var(--dim); }
+#lock.open { display: none; }
+#bagButton.fresh { color: var(--ink); background: var(--light-edge); }
+
+/* Дневник занимает место радио и текста */
+.loud { grid-row: 4; }
+.controls { grid-row: 5; }
+.journal { grid-row: 2 / 4; display: flex; flex-direction: column; gap: 6px; min-height: 0; margin: 0 6px; }
+.journal[hidden], .reading .stage, .reading .text, .reading .bag { display: none; }
+.reading ~ .scene { visibility: hidden; }
+.tabs { display: flex; gap: 6px; }
+#rows { flex: 1; overflow-y: auto; margin: 0; padding: 4px 0; list-style: none; background: var(--deep); border: 2px solid; border-color: var(--dark-edge) var(--light-edge) var(--light-edge) var(--dark-edge); scrollbar-width: thin; scrollbar-color: var(--light-edge) var(--deep); }
+#rows button { display: flex; gap: 8px; width: 100%; padding: 2px 8px; color: var(--ink); text-align: left; }
+#rows button:hover { background: var(--light-edge); }
+#rows small { flex: none; width: 46px; font-size: inherit; color: var(--accent); }
+#rows span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#rows p { padding: 4px 8px; color: var(--dim); }
+
+/* Чужая волна */
+.panel::after { content: ''; position: absolute; inset: 0; background: #b00d08; mix-blend-mode: multiply; opacity: 0; pointer-events: none; transition: opacity 1.2s; }
+.signal .panel::after { opacity: .75; }
+
+/* Шкала из 20 делений по 5% */
+.loud { --cell: 12px; display: flex; align-items: center; gap: 8px; padding: 4px 6px 0; }
+#mute { width: 30px; height: 28px; }
+#mute[aria-pressed='true'] .waves { display: none; }
+.track { display: flex; align-items: center; width: calc(var(--cell) * 20); height: 28px; cursor: pointer; touch-action: none; }
+.track:focus-visible { outline: 2px solid var(--accent); }
+.track i {
+  width: 100%;
+  height: 16px;
+  background: linear-gradient(90deg, var(--accent) var(--level, 0%), var(--dark-edge) 0);
+  mask: repeating-linear-gradient(90deg, #000 0 calc(var(--cell) - 2px), transparent 0 var(--cell));
+}
+.track[aria-disabled='true'] { opacity: .35; cursor: default; }
+#percent { flex: 1; text-align: right; color: var(--dim); }
+
+.controls { display: flex; align-items: center; gap: 6px; padding: 0 6px; }
+.gap { flex: 1; }
+.slot, .key {
+  height: 32px;
+  border: 2px solid;
+  border-color: var(--light-edge) var(--dark-edge) var(--dark-edge) var(--light-edge);
+}
+.slot { padding: 0 10px; }
+.key { width: 36px; }
+.slot:active, .key:active, .slot[aria-pressed='true'] {
+  border-color: var(--dark-edge) var(--light-edge) var(--light-edge) var(--dark-edge);
+  background: var(--deep);
+}
+.key:disabled { opacity: .35; cursor: default; }
+
+.pause, .playing .play { display: none; }
+.playing .pause { display: inline; }
+
+/* 3D поверх всего: так ноты вылетают за рамку окна */
+.scene { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; pointer-events: none; }
+
+/* Мини-режим: только радио, пауза и громкость */
+.grow, .mini .shrink { display: none; }
+.mini .grow { display: inline; }
+.mini .panel { inset: 56px 4px 4px; grid-template: 26px 132px 1fr / 48px 1fr; }
+.mini .bar, .mini .stage { grid-column: 1 / -1; }
+.mini .bar button { width: 24px; height: 26px; }
+.mini #gear, .mini #bagButton, .mini #journalButton, .mini #sleep, .mini .bag, .mini .text, .mini #mute, .mini #percent, .mini .slot, .mini .gap, .mini [data-command='prev'], .mini [data-command='next'] { display: none; }
+.mini .controls { grid-area: 3 / 1; }
+.mini .loud { --cell: 7px; grid-area: 3 / 2; padding: 0; }

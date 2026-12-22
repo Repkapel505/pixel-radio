@@ -1,4 +1,6 @@
 node_modules/
 shots/
 dist/
-native/win/media-helper.exe
+build/
+src-tauri/target/
+src-tauri/gen/

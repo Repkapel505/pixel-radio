@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
-import { createText } from '../src/ui/text.js';
+import { createText } from '../ui/text.js';
 
 const require = createRequire(import.meta.url);
 const { LANGUAGES, pickLanguage } = require('../src/lang.js');

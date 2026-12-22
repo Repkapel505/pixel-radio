@@ -1,7 +1,7 @@
 // Запуск: npm test
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createBeat } from '../src/ui/beat.js';
+import { createBeat } from '../ui/beat.js';
 
 const DT = 1 / 30;
 function play(seconds, bassAt) {

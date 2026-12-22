@@ -1,0 +1,23 @@
+// Без чёрного окна консоли в готовой программе
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod app;
+mod audio;
+mod commands;
+mod hotkeys;
+mod journal;
+mod lang;
+mod media;
+mod only_one;
+mod progress;
+mod settings;
+mod sleep;
+mod steam;
+mod store;
+mod tray;
+mod wallpaper;
+mod windows_ui;
+
+fn main() {
+    app::run();
+}

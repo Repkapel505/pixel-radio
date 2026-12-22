@@ -1,4 +1,4 @@
-// Рисует иконки в assets из пиксельной карты: npm run icon
+// Рисует иконки в src-tauri/icons из пиксельной карты: npm run icon
 const fs = require('node:fs');
 const path = require('node:path');
 const zlib = require('node:zlib');
@@ -71,7 +71,7 @@ SIZES.forEach((size, i) => {
   head.writeUInt32LE(offset, at + 12);
   offset += images[i].length;
 });
-const save = (name, data) => fs.writeFileSync(path.join(__dirname, '..', 'assets', name), data);
+const save = (name, data) => fs.writeFileSync(path.join(__dirname, '..', 'src-tauri', 'icons', name), data);
 save('icon.ico', Buffer.concat([head, ...images]));
 // Для мака: иконка программы и значок у часов в двух размерах
 save('icon.png', png(1024));

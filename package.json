@@ -1,94 +1,21 @@
 {
   "name": "pixel-radio",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "A PS1-style radio for your desktop that matches your wallpaper",
-  "main": "src/main.js",
+  "author": "repkapel505",
+  "license": "MIT",
   "scripts": {
-    "start": "electron .",
-    "prestart": "node tools/helper.js --new",
-    "test": "node --test",
-    "helper": "node tools/helper.js",
-    "icon": "node tools/icon.js",
-    "shortcut": "electron tools/shortcut.js",
-    "gif": "electron tools/gif.js",
-    "dist:win": "node tools/helper.js && electron-builder --win --publish never",
-    "dist:mac": "electron-builder --mac --publish never"
+    "start": "tauri dev",
+    "build": "tauri build",
+    "test": "node --test && cargo test --manifest-path src-tauri/Cargo.toml",
+    "icon": "node tools/icon.js"
   },
   "dependencies": {
     "@fontsource/tiny5": "^5.3.2",
     "three": "^0.188.0"
   },
   "devDependencies": {
-    "electron": "^45.8.2",
-    "electron-builder": "^26.18.0",
-    "gifenc": "^1.0.3"
-  },
-  "author": "repkapel505",
-  "build": {
-    "appId": "dev.repkapel.pixelradio",
-    "productName": "Pixel Radio",
-    "electronLanguages": [
-      "en",
-      "en-US",
-      "ru"
-    ],
-    "files": [
-      "src/**/*",
-      "assets/**/*",
-      "!assets/*.gif",
-      "!**/node_modules/**/*",
-      "node_modules/three/package.json",
-      "node_modules/three/LICENSE",
-      "node_modules/three/build/three.{module,core}.js",
-      "node_modules/@fontsource/tiny5/package.json",
-      "node_modules/@fontsource/tiny5/LICENSE",
-      "node_modules/@fontsource/tiny5/files/tiny5-{cyrillic,latin,latin-ext}-400-normal.woff2",
-      "LICENSE"
-    ],
-    "win": {
-      "target": "nsis",
-      "icon": "assets/icon.ico",
-      "extraResources": [
-        {
-          "from": "native/win/media-helper.exe",
-          "to": "media-helper.exe"
-        }
-      ]
-    },
-    "nsis": {
-      "oneClick": true,
-      "perMachine": false,
-      "createDesktopShortcut": true,
-      "artifactName": "Pixel-Radio-Setup-${version}.${ext}"
-    },
-    "mac": {
-      "icon": "assets/icon.png",
-      "category": "public.app-category.music",
-      "target": [
-        {
-          "target": "dmg",
-          "arch": [
-            "arm64",
-            "x64"
-          ]
-        }
-      ],
-      "identity": "-",
-      "hardenedRuntime": false,
-      "artifactName": "Pixel-Radio-${version}-${arch}.${ext}",
-      "extendInfo": {
-        "LSUIElement": true,
-        "NSAudioCaptureUsageDescription": "The radio listens to your computer's sound to move to the beat. Nothing is recorded or sent anywhere.",
-        "NSAppleEventsUsageDescription": "The radio sees what is playing in Spotify and Music and switches tracks."
-      },
-      "extraResources": [
-        {
-          "from": "native/mac/ru.lproj",
-          "to": "ru.lproj"
-        }
-      ]
-    }
-  },
-  "license": "MIT"
+    "@tauri-apps/cli": "^2"
+  }
 }
