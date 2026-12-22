@@ -2,21 +2,22 @@
 use std::time::Duration;
 use tauri::{AppHandle, Manager};
 
-// Холст 3D пустеет сразу после кадра, поэтому считаем закрашенные точки прямо внутри кадров
+// Холст 3D пустеет сразу после кадра, поэтому считаем закрашенные точки сразу за каждой отрисовкой.
+// Своим requestAnimationFrame нельзя: радио рисует не в каждом кадре экрана, и мы смотрели бы на пустой холст
 const WATCH: &str = "(() => {
   const scene = document.getElementById('scene');
   const copy = new OffscreenCanvas(scene.width, scene.height).getContext('2d', { willReadFrequently: true });
   window.drawn = 0;
-  const look = () => {
+  const next = window.requestAnimationFrame.bind(window);
+  window.requestAnimationFrame = (draw) => next((time) => {
+    draw(time);
     copy.clearRect(0, 0, scene.width, scene.height);
     copy.drawImage(scene, 0, 0);
     const pixels = copy.getImageData(0, 0, scene.width, scene.height).data;
     let count = 0;
     for (let i = 3; i < pixels.length; i += 4) if (pixels[i]) count++;
     window.drawn = Math.max(window.drawn, count);
-    requestAnimationFrame(look);
-  };
-  requestAnimationFrame(look);
+  });
 })()";
 
 const ASK: &str = "({
