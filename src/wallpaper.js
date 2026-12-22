@@ -64,7 +64,7 @@ async function readSystem(file) {
   }
   if (image.isEmpty()) return null;
   const small = image.resize({ width: 512 });
-  return { key: stamp(file), title: 'с рабочего стола', image: `data:image/jpeg;base64,${small.toJPEG(85).toString('base64')}` };
+  return { key: stamp(file), title: 'Рабочий стол', image: `data:image/jpeg;base64,${small.toJPEG(85).toString('base64')}` };
 }
 
 // getSettings(): текущие настройки. onChange(обои или null)
