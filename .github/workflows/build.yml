@@ -50,9 +50,13 @@ jobs:
       - run: rustup target add x86_64-apple-darwin
       - run: node tools/ui.js && npm test
       - run: npx tauri build --target universal-apple-darwin
-      - name: Проверить подпись и запустить
+      - name: Достать программу из dmg, проверить подпись и запустить
         run: |
-          app="src-tauri/target/universal-apple-darwin/release/bundle/macos/Pixel Radio.app"
+          # yes отвечает на вопрос о лицензии, если dmg его задаст
+          yes | PAGER=cat hdiutil attach src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg -nobrowse -mountpoint "$RUNNER_TEMP/dmg" > /dev/null
+          cp -R "$RUNNER_TEMP/dmg/Pixel Radio.app" "$RUNNER_TEMP/"
+          hdiutil detach "$RUNNER_TEMP/dmg"
+          app="$RUNNER_TEMP/Pixel Radio.app"
           codesign --verify --deep --strict "$app"
           plutil -p "$app/Contents/Info.plist" | grep -E "UIElement|AudioCapture|AppleEvents"
           ls "$app/Contents/Resources" "$app/Contents/Resources/ru.lproj"
