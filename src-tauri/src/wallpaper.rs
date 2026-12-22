@@ -140,6 +140,7 @@ pub fn update(app: &AppHandle) {
     }
 }
 
+#[cfg(windows)]
 pub fn engine_runs(app: &AppHandle, runs: bool) {
     app.state::<Watcher>().0.lock().unwrap().engine_runs = Some(runs);
     let app = app.clone();

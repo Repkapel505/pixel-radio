@@ -23,7 +23,7 @@
     "category": "Music",
     "copyright": "repkapel505, MIT",
     "licenseFile": "../LICENSE",
-    "icon": ["icons/icon.ico", "icons/icon.png"],
+    "icon": ["icons/icon.ico", "icons/icon.icns", "icons/icon.png"],
     "windows": { "nsis": { "installMode": "currentUser", "languages": ["English", "Russian"] } },
     "macOS": {
       "minimumSystemVersion": "14.2",

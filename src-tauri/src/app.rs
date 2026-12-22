@@ -71,6 +71,7 @@ pub fn on_cover(app: &AppHandle, id: &str, image: Option<String>) {
     let _ = app.emit("cover", json!({ "id": id, "image": image }));
 }
 
+#[cfg(windows)]
 pub fn on_engine(app: &AppHandle, runs: bool) {
     wallpaper::engine_runs(app, runs);
 }

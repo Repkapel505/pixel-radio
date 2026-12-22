@@ -77,3 +77,12 @@ save('icon.ico', Buffer.concat([head, ...images]));
 save('icon.png', png(1024));
 save('tray.png', png(16));
 save('tray@2x.png', png(32));
+// Маку нужен свой формат .icns: подпись, общая длина и подряд картинки, каждая со своим кодом размера
+const ICNS = { ic11: 32, ic12: 64, ic07: 128, ic08: 256, ic09: 512, ic10: 1024 };
+const block = (type, data) => {
+  const head = Buffer.alloc(8);
+  head.write(type, 0, 'latin1');
+  head.writeUInt32BE(data.length + 8, 4);
+  return Buffer.concat([head, data]);
+};
+save('icon.icns', block('icns', Buffer.concat(Object.entries(ICNS).map(([type, size]) => block(type, png(size))))));
