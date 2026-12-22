@@ -10,6 +10,7 @@ const VIEWS = {
 };
 const PIXEL = 2; // один пиксель сцены = 2×2 на экране
 const FPS = 30;
+const CALM_FPS = 15; // на паузе радио лишь медленно покачивается, чаще рисовать незачем
 const RED = new THREE.Color(1, 0.12, 0.08);
 const REST = { x: 0.16, y: -0.35 };
 
@@ -414,10 +415,21 @@ export function createScene(canvas, getNotePause, items) {
   let night = null;
   let noisy = false;
   let red = 0;
+  let awake = true;
+  let wake = () => {};
   function run(getStatus) {
+    // Между кадрами спим по таймеру. Без него на экране 165 Гц браузер будил бы нас 165 раз в секунду ради 30 кадров
+    let timer;
+    let due = 0;
+    const plan = (fps) => {
+      clearTimeout(timer);
+      const now = performance.now();
+      due = Math.max(due + 1000 / fps, now);
+      timer = setTimeout(() => requestAnimationFrame(frame), due - now - 4);
+    };
+    wake = () => plan(FPS);
     const frame = (now) => {
-      requestAnimationFrame(frame);
-      if (now - previous < 1000 / FPS - 2) return;
+      if (!awake) return;
       const dt = Math.min(0.1, (now - previous) / 1000);
       previous = now;
       const { playing, progress, volume, bass, mid, high, hit, noise, dark, signal } = getStatus(dt);
@@ -458,9 +470,18 @@ export function createScene(canvas, getNotePause, items) {
       model.dial.needle.position.x = model.dial.from + needleAt * model.dial.width;
       model.tuner.rotation.y = -needleAt * 5;
       renderer.render(scene, camera);
+      const calm = !playing && noise === 0 && !signal && notes.length === 0 && !spin.held && spin.idle > 4;
+      plan(calm ? CALM_FPS : FPS);
     };
-    requestAnimationFrame(frame);
+    wake();
   }
 
-  return { change, run, grab, overKnob, resize };
+  // Спрятанное радио не рисуем совсем
+  function setVisible(on) {
+    if (on === awake) return;
+    awake = on;
+    if (on) wake();
+  }
+
+  return { change, run, grab, overKnob, resize, setVisible };
 }

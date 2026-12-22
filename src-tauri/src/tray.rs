@@ -1,11 +1,11 @@
 //! Значок возле часов и его меню.
 use crate::app::{change_settings, radio, settings, text};
 use crate::settings::MODELS;
-use crate::windows_ui::{open_settings, show_radio, toggle_radio};
+use crate::windows_ui::{hide_radio, open_settings, show_radio, toggle_radio};
 use serde_json::json;
 use tauri::menu::{CheckMenuItemBuilder, Menu, MenuBuilder, SubmenuBuilder};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{image::Image, AppHandle, Manager, Wry};
+use tauri::{image::Image, AppHandle, Wry};
 
 const ID: &str = "radio";
 const ICON: &[u8] = if cfg!(target_os = "macos") { include_bytes!("../icons/tray@2x.png") } else { include_bytes!("../icons/tray@2x.png") };
@@ -33,7 +33,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id.as_ref() {
             "show" => show_radio(app),
-            "hide" => { app.get_webview_window("main").map(|w| w.hide()); }
+            "hide" => hide_radio(app),
             "settings" => {
                 // Окно нельзя создавать прямо из обработчика: на Windows всё встанет
                 let app = app.clone();

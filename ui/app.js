@@ -27,6 +27,7 @@ if (mac) {
   $('hide').title = t('hideToMenuBar');
 }
 
+let hidden = !start.visible; // окно не знает, что его спрятали, об этом говорит программа
 let sessions = [];
 let picked = null; // 'spotify' | 'browser' | null = радио решает само
 let notice = null;
@@ -90,7 +91,7 @@ function watchTrack(session) {
   const first = lastTrack === null;
   lastTrack = track;
   showCover();
-  if (first || document.hidden || settings.calm) return;
+  if (first || hidden || settings.calm) return;
   if (settings.signalOnceIn > 0 && Math.random() * settings.signalOnceIn < 1) catchSignal();
   else if (!air.strange()) air.start();
 }
@@ -343,7 +344,10 @@ function isNight() {
   return from <= to ? hour >= from && hour < to : hour >= from || hour < to;
 }
 
+let snowy = 0;
 function drawSnow(noise) {
+  if (noise === 0 && snowy === 0) return;
+  snowy = noise;
   $('snow').style.opacity = noise * 0.35;
   if (noise === 0) return;
   const ctx = $('snow').getContext('2d');
@@ -391,6 +395,9 @@ scene.run((dt) => {
   const moves = beat(playing && noise === 0 ? listen() : null, dt);
   return { noise, dark, signal: air.strange(), playing, progress: progress(session), volume: volumeOf(session) ?? 0, ...moves };
 });
+
+scene.setVisible(!hidden);
+radio.onVisible((on) => { hidden = !on; scene.setVisible(on); });
 
 if (start.busyKeys.length) notify(t('keysTaken'));
 

@@ -3,7 +3,8 @@ use crate::app::{radio, settings, text};
 use crate::store::{own_folder, Store};
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicBool, Ordering};
-use tauri::{AppHandle, LogicalSize, Manager, Monitor, PhysicalPosition, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+use std::sync::Mutex;
+use tauri::{AppHandle, Emitter, LogicalSize, Manager, Monitor, PhysicalPosition, WebviewUrl, WebviewWindowBuilder};
 
 // Те же размеры записаны в VIEWS (ui/scene.js), пустота сверху в style.css (.panel)
 struct Size { width: f64, height: f64, empty_top: f64 }
@@ -24,9 +25,10 @@ pub struct Place {
     pub mini: bool,
 }
 
-/// Держит ли мышь радио и пропускает ли окно клики
+/// Держит ли мышь радио, пропускает ли окно клики, видно ли его.
+/// top: верх окна и масштаб экрана. Помним их сами: спрашивать окно 30 раз в секунду дорого
 #[derive(Default)]
-pub struct Mouse { pub holding: AtomicBool, through: AtomicBool, moved: AtomicBool }
+pub struct Mouse { pub holding: AtomicBool, through: AtomicBool, moved: AtomicBool, visible: AtomicBool, top: Mutex<(i32, f64)> }
 
 // ---------- Место ----------
 /// Вернуть радио туда, где его оставили, если этот монитор ещё подключён. Иначе в правый нижний угол
@@ -92,34 +94,71 @@ pub fn set_mini(app: &AppHandle, on: bool) -> tauri::Result<()> {
 }
 
 // ---------- Мышь ----------
+/// Запомнить, где окно. Зовём при запуске, при каждом движении и раз в секунду на всякий случай
+pub fn remember_top(app: &AppHandle) {
+    let Some(window) = app.get_webview_window("main") else { return };
+    if let (Ok(at), Ok(scale)) = (window.outer_position(), window.scale_factor()) {
+        *app.state::<Mouse>().top.lock().unwrap() = (at.y, scale);
+    }
+}
+
+// Напрямую у Windows, минуя главный поток
+#[cfg(windows)]
+fn cursor_y(_: &AppHandle) -> Option<f64> {
+    let mut at = windows::Win32::Foundation::POINT::default();
+    unsafe { windows::Win32::UI::WindowsAndMessaging::GetCursorPos(&mut at) }.ok()?;
+    Some(at.y.into())
+}
+
+#[cfg(not(windows))]
+fn cursor_y(app: &AppHandle) -> Option<f64> {
+    app.cursor_position().ok().map(|at| at.y)
+}
+
 /// Над радио окно прозрачное, там вылетают ноты. Клики по пустоте проваливаются в окно под радио
-pub fn let_clicks_through(app: &AppHandle, window: &WebviewWindow) {
+pub fn let_clicks_through(app: &AppHandle) {
     let mouse = app.state::<Mouse>();
     if mouse.holding.load(Ordering::Relaxed) {
         return; // радио крутят, и рука может уйти выше края
     }
-    let (Ok(cursor), Ok(at), Ok(scale)) = (app.cursor_position(), window.outer_position(), window.scale_factor()) else { return };
-    let empty = cursor.y - (at.y as f64) < size(radio(app).mini).empty_top * scale;
+    let Some(cursor) = cursor_y(app) else { return };
+    let (top, scale) = *mouse.top.lock().unwrap();
+    let empty = cursor - (top as f64) < size(radio(app).mini).empty_top * scale;
     if mouse.through.swap(empty, Ordering::Relaxed) != empty {
-        let _ = window.set_ignore_cursor_events(empty);
+        if let Some(window) = app.get_webview_window("main") {
+            let _ = window.set_ignore_cursor_events(empty);
+        }
     }
 }
 
 // ---------- Окна ----------
+pub fn is_visible(app: &AppHandle) -> bool {
+    app.state::<Mouse>().visible.load(Ordering::Relaxed)
+}
+
+/// Страница сама не замечает, что окно спрятали, и рисовала бы дальше. Поэтому говорим ей
+fn set_visible(app: &AppHandle, on: bool) {
+    app.state::<Mouse>().visible.store(on, Ordering::Relaxed);
+    let _ = app.emit_to("main", "visible", on);
+}
+
 pub fn show_radio(app: &AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.show();
         let _ = window.set_focus();
+        set_visible(app, true);
+    }
+}
+
+pub fn hide_radio(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.hide();
+        set_visible(app, false);
     }
 }
 
 pub fn toggle_radio(app: &AppHandle) {
-    let Some(window) = app.get_webview_window("main") else { return };
-    if window.is_visible().unwrap_or(false) {
-        let _ = window.hide();
-    } else {
-        show_radio(app);
-    }
+    if is_visible(app) { hide_radio(app) } else { show_radio(app) }
 }
 
 fn builder<'a>(app: &'a AppHandle, label: &str, page: &str) -> WebviewWindowBuilder<'a, tauri::Wry, AppHandle> {
@@ -150,10 +189,18 @@ pub fn open_radio(app: &AppHandle, place: &Place) -> tauri::Result<()> {
     }
     let copy = app.clone();
     window.on_window_event(move |event| {
-        if let tauri::WindowEvent::Moved(_) = event {
-            copy.state::<Mouse>().moved.store(true, Ordering::Relaxed);
+        let mouse = copy.state::<Mouse>();
+        match event {
+            tauri::WindowEvent::Moved(at) => {
+                mouse.top.lock().unwrap().0 = at.y;
+                mouse.moved.store(true, Ordering::Relaxed);
+            }
+            tauri::WindowEvent::ScaleFactorChanged { scale_factor, .. } => mouse.top.lock().unwrap().1 = *scale_factor,
+            _ => {}
         }
     });
+    remember_top(app);
+    set_visible(app, true);
     window.show()
 }
 

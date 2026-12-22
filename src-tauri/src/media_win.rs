@@ -20,6 +20,7 @@ use windows::Win32::System::Diagnostics::ToolHelp::{CreateToolhelp32Snapshot, Pr
 use windows_future::{AsyncStatus, IAsyncOperation};
 
 const POLL: Duration = Duration::from_millis(800);
+const PROCESSES_LIVE: Duration = Duration::from_secs(4);
 const COVER_CHECKS: u32 = 6; // новая картинка часто приходит позже нового названия, поэтому проверяем несколько раз
 
 /// Ответа Windows ждём не дольше трёх секунд: зависший плеер не должен повесить радио
@@ -170,11 +171,17 @@ pub fn run(app: AppHandle, inbox: Receiver<Command>) {
     let mut last: Option<Vec<Session>> = None;
     let mut engine = None;
     let mut manager = None;
+    let mut known = (processes(), Instant::now());
     loop {
         if manager.is_none() {
             manager = Manager::RequestAsync().and_then(wait).ok();
         }
-        let processes = processes();
+        // Список всех программ дорогой, берём его реже. Но если плеер не нашёлся в микшере, то сразу
+        let lost = last.iter().flatten().any(|s| s.volume < 0.0);
+        if lost || known.1.elapsed() > PROCESSES_LIVE {
+            known = (processes(), Instant::now());
+        }
+        let processes = &known.0;
         let runs = processes.values().any(|name| name == "wallpaper64" || name == "wallpaper32");
         if engine != Some(runs) {
             engine = Some(runs);
@@ -184,7 +191,7 @@ pub fn run(app: AppHandle, inbox: Receiver<Command>) {
         for player in manager.iter().filter_map(|m: &Manager| m.GetSessions().ok()).flatten() {
             // Плеер мог закрыться прямо во время опроса: тогда просто пропускаем его
             let Ok(track) = player.TryGetMediaPropertiesAsync().and_then(wait) else { continue };
-            let Ok(session) = describe(&player, &track, &processes) else { continue };
+            let Ok(session) = describe(&player, &track, processes) else { continue };
             let _ = update_cover(&app, &mut covers, &session.id, &track);
             list.push(session);
         }

@@ -74,13 +74,14 @@ impl Analyser {
     }
 }
 
-/// Последние громкости и когда они пришли
-pub type Heard = Arc<Mutex<Option<([f32; 3], Instant)>>>;
+/// Что услышали и когда пришёл последний звук
+pub type Heard = Arc<Mutex<Option<(Analyser, Instant)>>>;
 
-/// None: звук недоступен. В тишине Windows ничего не присылает, тогда нули
+/// None: звук недоступен. В тишине Windows ничего не присылает, тогда нули.
+/// Считаем здесь, по запросу: звук приходит чаще, чем рисуется кадр
 pub fn levels(heard: &Heard) -> Option<[f32; 3]> {
     let heard = heard.lock().unwrap();
-    heard.map(|(levels, at)| if at.elapsed() < Duration::from_millis(150) { levels } else { [0.0; 3] })
+    heard.as_ref().map(|(analyser, at)| if at.elapsed() < Duration::from_millis(150) { analyser.levels() } else { [0.0; 3] })
 }
 
 fn listen(heard: &Heard) -> Result<(), String> {
@@ -93,7 +94,7 @@ fn listen(heard: &Heard) -> Result<(), String> {
         return Err(format!("непривычный формат звука {}", config.sample_format()));
     }
     let channels = config.channels() as usize;
-    let mut analyser = Analyser::new(config.sample_rate() as f32);
+    let rate = config.sample_rate() as f32;
     let broken = Arc::new(AtomicBool::new(false));
     let (out, failed) = (heard.clone(), broken.clone());
     // Поток на запись у колонок и есть loopback
@@ -101,8 +102,10 @@ fn listen(heard: &Heard) -> Result<(), String> {
         .build_input_stream(
             config.config(),
             move |samples: &[f32], _| {
-                analyser.push(samples, channels);
-                *out.lock().unwrap() = Some((analyser.levels(), Instant::now()));
+                if let Some((analyser, at)) = out.lock().unwrap().as_mut() {
+                    analyser.push(samples, channels);
+                    *at = Instant::now();
+                }
             },
             // Сюда приходят и мелочи вроде «чуть опоздал за звуком». Из-за них связь рвать нельзя, иначе радио запинается
             move |error| {
@@ -114,8 +117,8 @@ fn listen(heard: &Heard) -> Result<(), String> {
             None,
         )
         .map_err(text)?;
+    *heard.lock().unwrap() = Some((Analyser::new(rate), Instant::now()));
     stream.play().map_err(text)?;
-    *heard.lock().unwrap() = Some(([0.0; 3], Instant::now()));
 
     // Сменились наушники или колонки: выходим, чтобы подключиться заново
     while !broken.load(Ordering::Relaxed) {

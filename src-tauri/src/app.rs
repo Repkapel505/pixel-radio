@@ -144,6 +144,9 @@ fn start_clock(app: AppHandle) {
             };
             commands.into_iter().for_each(|command| send(&app, command));
             show_sleep(&app);
+            if windows_ui::is_visible(&app) {
+                windows_ui::remember_top(&app);
+            }
             windows_ui::save_place(&app, false);
             if second % 5 == 0 {
                 count_listening(&app, counted.elapsed().as_secs_f64());
@@ -162,12 +165,11 @@ fn start_frames(app: AppHandle, heard: audio::Heard) {
         let mut quiet = true;
         loop {
             std::thread::sleep(Duration::from_millis(33));
-            let Some(window) = app.get_webview_window("main") else { continue };
-            if !window.is_visible().unwrap_or(false) {
+            if !windows_ui::is_visible(&app) {
                 std::thread::sleep(Duration::from_millis(200));
                 continue;
             }
-            windows_ui::let_clicks_through(&app, &window);
+            windows_ui::let_clicks_through(&app);
             // На паузе радио не качается, и гонять громкость в окно незачем
             let playing = radio(&app).sessions.iter().any(|s| s.playing);
             if playing || !quiet {

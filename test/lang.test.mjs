@@ -35,7 +35,7 @@ test('окно просит только те команды и события, 
   const known = /generate_handler!\[([^\]]+)/.exec(read('src-tauri/src/commands.rs'))[1].split(',').map((name) => name.trim());
   const asked = [...bridge.matchAll(/invoke\('(\w+)'/g)].map((m) => m[1]);
   assert.deepEqual([...new Set(asked)].sort(), [...known].sort());
-  const rust = ['app', 'hotkeys'].map((name) => read(`src-tauri/src/${name}.rs`)).join('');
+  const rust = ['app', 'hotkeys', 'windows_ui'].map((name) => read(`src-tauri/src/${name}.rs`)).join('');
   for (const event of /EVENTS = \[([^\]]+)/.exec(bridge)[1].matchAll(/'(\w+)'/g)) assert.match(rust, new RegExp(`emit(_to)?\\((?:"main", )?"${event[1]}"`));
   const used = ['app', 'settings'].flatMap((name) => [...read(`ui/${name}.js`).matchAll(/\bradio\.(\w+)/g)].map((m) => m[1]));
   for (const name of used) assert.match(bridge, new RegExp(`\\b${name}:`), name);

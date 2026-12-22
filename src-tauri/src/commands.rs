@@ -29,6 +29,7 @@ fn init(app: AppHandle) -> Value {
         "busyKeys": r.busy_keys,
         "sleep": r.sleep.minutes_left(now()),
         "mini": r.mini,
+        "visible": windows_ui::is_visible(&app),
     })
 }
 
@@ -125,7 +126,7 @@ fn toggle_pin(app: AppHandle) -> bool {
 
 #[tauri::command(async)]
 fn hide(app: AppHandle) {
-    app.get_webview_window("main").map(|w| w.hide());
+    windows_ui::hide_radio(&app);
 }
 
 #[tauri::command(async)]
